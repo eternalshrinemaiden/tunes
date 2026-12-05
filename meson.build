@@ -1,5 +1,5 @@
 project('denchiku', 'c',
-  version: '0.2.0',
+  version: '0.3.0',
   default_options: ['warning_level=2', 'c_std=c11']
 )
 
@@ -66,6 +66,9 @@ i18n = import('i18n')
 add_project_arguments(
   '-DGETTEXT_PACKAGE="denchiku"',
   '-DLOCALEDIR="@0@"'.format(get_option('prefix') / get_option('localedir')),
+  # Единый источник версии — project(version:); отсюда её берут диалог «О
+  # программе» (APP_VERSION) и генерируемая метаинформация ниже.
+  '-DAPP_VERSION="@0@"'.format(meson.project_version()),
   language: 'c',
 )
 
@@ -134,7 +137,14 @@ executable('denchiku', sources, resources,
 install_data('data/org.svyata.denchiku.desktop',
   install_dir: get_option('datadir') / 'applications',
 )
-install_data('data/org.svyata.denchiku.metainfo.xml',
+# Метаинформация генерируется из шаблона: версия текущего релиза берётся из
+# project(version:), чтобы не править номер в нескольких файлах.
+metainfo = configure_file(
+  input: 'data/org.svyata.denchiku.metainfo.xml.in',
+  output: 'org.svyata.denchiku.metainfo.xml',
+  configuration: {'VERSION': meson.project_version()},
+)
+install_data(metainfo,
   install_dir: get_option('datadir') / 'metainfo',
 )
 install_data('data/icons/org.svyata.denchiku.svg',

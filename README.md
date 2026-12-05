@@ -111,6 +111,92 @@ meson compile -C build
 sudo meson install -C build
 ```
 
+### Сборка Flatpak
+
+Манифест `org.svyata.denchiku.yml` собирает приложение в сандбоксе с рантаймом
+`org.gnome.Platform` версии 51 (runtime и SDK указаны в манифесте).
+
+Нужны `flatpak` и `flatpak-builder`, а также рантайм и SDK:
+
+```bash
+# Arch Linux
+sudo pacman -S flatpak flatpak-builder
+
+# Fedora
+sudo dnf install flatpak flatpak-builder
+
+# Debian / Ubuntu
+sudo apt install flatpak flatpak-builder
+```
+
+Подключите репозиторий Flathub и установите рантайм со SDK:
+
+```bash
+flatpak remote-add --if-not-exists --user flathub \
+  https://flathub.org/repo/flathub.flatpakrepo
+flatpak install --user flathub org.gnome.Sdk//51 org.gnome.Platform//51
+```
+
+Сборка и установка для текущего пользователя:
+
+```bash
+flatpak-builder --user --install --force-clean build-flatpak org.svyata.denchiku.yml
+flatpak run org.svyata.denchiku
+```
+
+Сборка в один переносимый файл-бандл `.flatpak`:
+
+```bash
+flatpak build-bundle ~/.local/share/flatpak/repo org.svyata.denchiku.flatpak \
+  org.svyata.denchiku --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo
+```
+
+Установка бандла на другой машине:
+
+```bash
+flatpak install --user org.svyata.denchiku.flatpak
+```
+
+### Сборка под Android
+
+Сборка APK идёт через `pixiewood` — он генерирует Gradle-проект и собирает
+зависимости (GTK, libadwaita, GStreamer) под NDK. GStreamer здесь не берётся из
+системы: монорепозиторий собирается как subproject `gstreamer-full`
+(см. `meson.build`).
+
+Требуется:
+
+- установленный `pixiewood`;
+- Android Studio (даёт SDK и `jbr` — Java, совместимую с Gradle);
+- Android SDK.
+
+Пути по умолчанию и переменные окружения скрипта:
+
+| Переменная          | Значение по умолчанию      |
+|---------------------|----------------------------|
+| `ANDROID_SDK`       | `/opt/android-sdk`         |
+| `ANDROID_STUDIO_DIR`| `/opt/android-studio`      |
+| `JAVA_HOME`         | `$ANDROID_STUDIO_DIR/jbr`  |
+
+Сборка одной командой (архитектура `aarch64`, release):
+
+```bash
+ANDROID_SDK=/path/to/android-sdk \
+ANDROID_STUDIO_DIR=/path/to/android-studio \
+./build-aux/android/build-android.sh
+```
+
+Скрипт очищает `subprojects/`, `.pixiewood/` и `.buildconfig`, разворачивает
+wrap-файлы GStreamer, выполняет `pixiewood prepare/generate/build`, накладывает
+storage-разрешения и Java-хелпер для запроса доступа во время выполнения
+(`src/android_permissions.c`).
+
+Готовый APK:
+
+```
+.pixiewood/android/app/build/outputs/apk/release/
+```
+
 ## Горячие клавиши
 
 | Комбинация | Действие              |

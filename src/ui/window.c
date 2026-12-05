@@ -389,7 +389,7 @@ static void on_about_action(GSimpleAction *action, GVariant *param, gpointer use
     AdwDialog *about = adw_about_dialog_new();
     adw_about_dialog_set_application_name(ADW_ABOUT_DIALOG(about), "Denchiku");
     adw_about_dialog_set_application_icon(ADW_ABOUT_DIALOG(about), "folder-music-symbolic");
-    adw_about_dialog_set_version(ADW_ABOUT_DIALOG(about), "0.2.0");
+    adw_about_dialog_set_version(ADW_ABOUT_DIALOG(about), APP_VERSION);
     adw_about_dialog_set_comments(ADW_ABOUT_DIALOG(about),
         _("Быстрый и легкий аудиоплеер для рабочего стола GNOME на GTK 4, Libadwaita и GStreamer."));
     adw_about_dialog_set_license_type(ADW_ABOUT_DIALOG(about), GTK_LICENSE_GPL_3_0);

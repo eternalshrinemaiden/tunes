@@ -1,83 +1,353 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- Иконка приложения Denchiku: четверть проигрывателя (верхний правый
-     квадрант) — виниловая пластинка на платтере и тонарм. Стиль GNOME:
-     сетка 128×128 с полями и базовой линией внизу, плоские заливки для
-     прямых поверхностей, градиенты только для криволинейных (пластинка,
-     платтер, этикетка, тонарм), тёмный передний профиль снизу и никакой
-     внешней тени (её рисует окружение). -->
-<svg width="128" height="128" viewBox="0 0 128 128" version="1.1"
-     xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="metal" x1="0" y1="0" x2="0.4" y2="1">
-      <stop offset="0" stop-color="#fbfaf9"/>
-      <stop offset="0.5" stop-color="#c9c7c4"/>
-      <stop offset="1" stop-color="#85837f"/>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="128"
+   height="128"
+   viewBox="0 0 128 128"
+   version="1.1"
+   id="svg35"
+   sodipodi:docname="org.svyata.denchiku.svg"
+   inkscape:version="1.4.4 (dcaf3e7d9e, 2026-05-05)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview35"
+     pagecolor="#505050"
+     bordercolor="#ffffff"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="1"
+     inkscape:deskcolor="#505050"
+     inkscape:zoom="6.25"
+     inkscape:cx="63.92"
+     inkscape:cy="64"
+     inkscape:window-width="1920"
+     inkscape:window-height="1011"
+     inkscape:window-x="0"
+     inkscape:window-y="0"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg35" />
+  <!-- Иконка приложения Denchiku: четверть проигрывателя (верхний правый
+       квадрант) — виниловая пластинка на платтере и тонарм. Стиль GNOME:
+       сетка 128×128 с полями и базовой линией внизу, плоские заливки для
+       прямых поверхностей, градиенты только для криволинейных (пластинка,
+       платтер, этикетка, тонарм), тёмный передний профиль снизу и никакой
+       внешней тени (её рисует окружение). -->
+  <defs
+     id="defs11">
+    <linearGradient
+       id="metal"
+       x1="0"
+       y1="0"
+       x2="0.4"
+       y2="1">
+      <stop
+         offset="0"
+         stop-color="#fbfaf9"
+         id="stop1" />
+      <stop
+         offset="0.5"
+         stop-color="#c9c7c4"
+         id="stop2" />
+      <stop
+         offset="1"
+         stop-color="#85837f"
+         id="stop3" />
     </linearGradient>
-    <linearGradient id="arm" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="0.5" stop-color="#e4e2df"/>
-      <stop offset="1" stop-color="#aaa8a4"/>
+    <linearGradient
+       id="arm"
+       x1="1.1804865"
+       y1="-6.0991804"
+       x2="1.1804865"
+       y2="6.0991804"
+       gradientTransform="scale(2.5413251,0.39349551)"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0"
+         stop-color="#ffffff"
+         id="stop4" />
+      <stop
+         offset="0.5"
+         stop-color="#e4e2df"
+         id="stop5" />
+      <stop
+         offset="1"
+         stop-color="#aaa8a4"
+         id="stop6" />
     </linearGradient>
-    <radialGradient id="vinyl" cx="0.12" cy="0.9" r="1.1">
-      <stop offset="0" stop-color="#45424f"/>
-      <stop offset="0.6" stop-color="#17151c"/>
-      <stop offset="1" stop-color="#0a090d"/>
+    <radialGradient
+       id="vinyl"
+       cx="-34.72"
+       cy="164.6"
+       r="158.4"
+       fx="-34.72"
+       fy="164.6"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0"
+         stop-color="#45424f"
+         id="stop7" />
+      <stop
+         offset="0.6"
+         stop-color="#17151c"
+         id="stop8" />
+      <stop
+         offset="1"
+         stop-color="#0a090d"
+         id="stop9" />
     </radialGradient>
-    <radialGradient id="label" cx="0.2" cy="0.84" r="0.92">
-      <stop offset="0" stop-color="#ff8a80"/>
-      <stop offset="1" stop-color="#c01c28"/>
+    <radialGradient
+       id="label"
+       cx="0.80000019"
+       cy="128.76"
+       r="58.880001"
+       fx="0.80000019"
+       fy="128.76"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0"
+         stop-color="#ff8a80"
+         id="stop10" />
+      <stop
+         offset="1"
+         stop-color="#c01c28"
+         id="stop11" />
     </radialGradient>
-    <clipPath id="quad">
-      <path d="M20 19 H86 a22 22 0 0 1 22 22 V107 H20 Z"/>
+    <clipPath
+       id="quad">
+      <path
+         d="M20 19 H86 a22 22 0 0 1 22 22 V107 H20 Z"
+         id="path11" />
     </clipPath>
+    <linearGradient
+       inkscape:collect="always"
+       xlink:href="#metal"
+       id="linearGradient35"
+       x1="-58"
+       y1="29"
+       x2="4.4000009"
+       y2="185"
+       gradientUnits="userSpaceOnUse" />
+    <linearGradient
+       inkscape:collect="always"
+       xlink:href="#metal"
+       id="linearGradient36"
+       x1="71.5"
+       y1="33.5"
+       x2="79.9"
+       y2="54.5"
+       gradientUnits="userSpaceOnUse" />
   </defs>
-
   <!-- передний профиль корпуса: свет падает сверху, поэтому он темнее -->
-  <path d="M20 24 H86 a22 22 0 0 1 22 22 V112 H20 Z" fill="#a51d2d"/>
-
-  <g clip-path="url(#quad)">
+  <path
+     d="m 5.92,10.72 h 87.12 a 29.04,29.04 0 0 1 29.04,29.04 v 87.12 H 5.92 Z"
+     fill="#a51d2d"
+     id="path12"
+     style="stroke-width:1.32" />
+  <g
+     clip-path="url(#quad)"
+     id="g35"
+     transform="matrix(1.32,0,0,1.32,-20.48,-20.96)">
     <!-- верхняя (плоская) поверхность корпуса -->
-    <path d="M20 19 H86 a22 22 0 0 1 22 22 V107 H20 Z" fill="#e01b24"/>
-
+    <path
+       d="m 20,19 h 66 a 22,22 0 0 1 22,22 v 66 H 20 Z"
+       fill="#e01b24"
+       id="path13" />
     <!-- платтер -->
-    <circle cx="20" cy="107" r="78" fill="url(#metal)"/>
-    <circle cx="20" cy="107" r="72" fill="#1b1a20"/>
-
+    <circle
+       cx="20"
+       cy="107"
+       r="78"
+       fill="url(#metal)"
+       id="circle13"
+       style="fill:url(#linearGradient35)" />
+    <circle
+       cx="20"
+       cy="107"
+       r="72"
+       fill="#1b1a20"
+       id="circle14" />
     <!-- виниловая пластинка -->
-    <circle cx="20" cy="107" r="72" fill="url(#vinyl)"/>
-    <g fill="none" stroke="#ffffff" stroke-width="0.75">
-      <circle cx="20" cy="107" r="38" opacity="0.1"/>
-      <circle cx="20" cy="107" r="44" opacity="0.05"/>
-      <circle cx="20" cy="107" r="50" opacity="0.1"/>
-      <circle cx="20" cy="107" r="56" opacity="0.05"/>
-      <circle cx="20" cy="107" r="62" opacity="0.1"/>
-      <circle cx="20" cy="107" r="68" opacity="0.05"/>
+    <circle
+       cx="20"
+       cy="107"
+       r="72"
+       fill="url(#vinyl)"
+       id="circle15"
+       style="fill:url(#vinyl)" />
+    <g
+       fill="none"
+       stroke="#ffffff"
+       stroke-width="0.75"
+       id="g21">
+      <circle
+         cx="20"
+         cy="107"
+         r="38"
+         opacity="0.1"
+         id="circle16" />
+      <circle
+         cx="20"
+         cy="107"
+         r="44"
+         opacity="0.05"
+         id="circle17" />
+      <circle
+         cx="20"
+         cy="107"
+         r="50"
+         opacity="0.1"
+         id="circle18" />
+      <circle
+         cx="20"
+         cy="107"
+         r="56"
+         opacity="0.05"
+         id="circle19" />
+      <circle
+         cx="20"
+         cy="107"
+         r="62"
+         opacity="0.1"
+         id="circle20" />
+      <circle
+         cx="20"
+         cy="107"
+         r="68"
+         opacity="0.05"
+         id="circle21" />
     </g>
     <!-- мягкий блик на криволинейной поверхности пластинки -->
-    <path d="M20 88 a72 72 0 0 1 8 -32 l7 4 a65 65 0 0 0 -7 28 z" fill="#ffffff" opacity="0.06"/>
-
+    <path
+       d="m 20,88 a 72,72 0 0 1 8,-32 l 7,4 a 65,65 0 0 0 -7,28 z"
+       fill="#ffffff"
+       opacity="0.06"
+       id="path21" />
     <!-- этикетка и шпиндель -->
-    <circle cx="20" cy="107" r="34" fill="#a51d2d"/>
-    <circle cx="20" cy="107" r="32" fill="url(#label)"/>
-    <circle cx="20" cy="107" r="4" fill="#eceae8"/>
-    <circle cx="20" cy="107" r="1.6" fill="#4a4850"/>
-
+    <circle
+       cx="20"
+       cy="107"
+       r="34"
+       fill="#a51d2d"
+       id="circle22" />
+    <circle
+       cx="20"
+       cy="107"
+       r="32"
+       fill="url(#label)"
+       id="circle23"
+       style="fill:url(#label)" />
+    <circle
+       cx="20"
+       cy="107"
+       r="4"
+       fill="#eceae8"
+       id="circle24" />
+    <circle
+       cx="20"
+       cy="107"
+       r="1.6"
+       fill="#4a4850"
+       id="circle25" />
     <!-- тонарм: противовес, труба, шелл со стилусом -->
-    <g transform="translate(82,44) rotate(135)">
-      <rect x="-24" y="-5" width="15" height="10" rx="4.5" fill="#2f2e35"/>
-      <rect x="-23" y="-4" width="13" height="4" rx="2" fill="#4c4b52"/>
-      <rect x="2" y="-3.3" width="33" height="6.6" rx="3.3" fill="#0f0e13"/>
-      <rect x="3" y="-2.4" width="31" height="4.8" rx="2.4" fill="url(#arm)"/>
-      <g transform="translate(32,0)">
-        <rect x="-2" y="-5.4" width="15" height="10.8" rx="3.4" fill="#0f0e13"/>
-        <rect x="-1" y="-4.4" width="13" height="8.8" rx="2.8" fill="#2b2a31"/>
-        <rect x="-1" y="-4.4" width="5" height="8.8" rx="2.5" fill="#3a3941"/>
-        <path d="M9 3 l3.6 4.6" stroke="#0f0e13" stroke-width="2.5" stroke-linecap="round"/>
-        <path d="M9 3 l3.6 4.6" stroke="#d3d1cf" stroke-width="1" stroke-linecap="round"/>
+    <g
+       transform="rotate(135,31.887302,38.982756)"
+       id="g33">
+      <rect
+         x="-24"
+         y="-5"
+         width="15"
+         height="10"
+         rx="4.5"
+         fill="#2f2e35"
+         id="rect25" />
+      <rect
+         x="-23"
+         y="-4"
+         width="13"
+         height="4"
+         rx="2"
+         fill="#4c4b52"
+         id="rect26" />
+      <rect
+         x="2"
+         y="-3.3"
+         width="33"
+         height="6.5999999"
+         rx="3.3"
+         fill="#0f0e13"
+         id="rect27" />
+      <rect
+         x="3"
+         y="-2.4000001"
+         width="31"
+         height="4.8000002"
+         rx="2.4000001"
+         fill="url(#arm)"
+         id="rect28"
+         style="fill:url(#arm)" />
+      <g
+         transform="translate(32)"
+         id="g32">
+        <rect
+           x="-2"
+           y="-5.4000001"
+           width="15"
+           height="10.8"
+           rx="3.4000001"
+           fill="#0f0e13"
+           id="rect29" />
+        <rect
+           x="-1"
+           y="-4.4000001"
+           width="13"
+           height="8.8000002"
+           rx="2.8"
+           fill="#2b2a31"
+           id="rect30" />
+        <rect
+           x="-1"
+           y="-4.4000001"
+           width="5"
+           height="8.8000002"
+           rx="2.5"
+           fill="#3a3941"
+           id="rect31" />
+        <path
+           d="m 9,3 3.6,4.6"
+           stroke="#0f0e13"
+           stroke-width="2.5"
+           stroke-linecap="round"
+           id="path31" />
+        <path
+           d="m 9,3 3.6,4.6"
+           stroke="#d3d1cf"
+           stroke-width="1"
+           stroke-linecap="round"
+           id="path32" />
       </g>
     </g>
-    <circle cx="82" cy="44" r="10.5" fill="url(#metal)"/>
-    <circle cx="82" cy="44" r="6" fill="#6b6a70"/>
-    <circle cx="82" cy="44" r="2.6" fill="#2b2a31"/>
+    <circle
+       cx="82"
+       cy="44"
+       r="10.5"
+       fill="url(#metal)"
+       id="circle33"
+       style="fill:url(#linearGradient36)" />
+    <circle
+       cx="82"
+       cy="44"
+       r="6"
+       fill="#6b6a70"
+       id="circle34" />
+    <circle
+       cx="82"
+       cy="44"
+       r="2.5999999"
+       fill="#2b2a31"
+       id="circle35" />
   </g>
 </svg>
