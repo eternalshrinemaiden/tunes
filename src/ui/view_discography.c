@@ -347,7 +347,8 @@ static GtkWidget *create_discography_disc_separator(guint disc, const char *subt
  * В плоском списке карточку релиза (раньше — отдельный GtkListBox с классом
  * .boxed-list) собираем из карточки-строки (.discog-card), вложенной в строку
  * GtkListView: фон даёт .discog-card, скругление углов — .discog-first /
- * .discog-last, а отступ между карточками — margin у первой строки. */
+ * .discog-last, а отступ между карточками — margin-top у clamp первой строки
+ * карточки (см. discog_bind). */
 static void ensure_discog_css(void) {
     static gboolean loaded = FALSE;
     if (loaded) return;
@@ -355,14 +356,12 @@ static void ensure_discog_css(void) {
 
     GtkCssProvider *css = gtk_css_provider_new();
     gtk_css_provider_load_from_string(css,
-        /* Карточку релиза (раньше — отдельный GtkListBox с классом .boxed-list)
-         * собираем на строке GtkListView: фон и подсветку наведения/нажатия
-         * рисуем на самой строке (.discog-host), т.к. она тянется на всю высоту
-         * ячейки — иначе под содержимым оставались бы прозрачные зазоры.
-         * Содержимое строки (.discog-card) лишь даёт внутренние паддинги.
-         * Скругление внешних углов — .discog-first/.discog-last, отступ между
-         * карточками — margin у первой строки. Переход по цвету делает подсветку
-         * плавной. */
+        /* Фон и подсветку наведения/нажатия рисуем на самой карточке
+         * (.discog-host на .discog-card), ограниченной по ширине и
+         * отцентрованной внутри строки. Сама строка GtkListView растянута на
+         * всю ширину, чтобы полоса прокрутки уходила к краю окна.
+         * Скругление внешних углов — .discog-first/.discog-last. Переход по
+         * цвету делает подсветку плавной. */
         ".discog-host {"
         "  background-color: @card_bg_color;"
         "  transition-property: background-color;"
@@ -381,7 +380,6 @@ static void ensure_discog_css(void) {
         ".discog-host.discog-first {"
         "  border-top-left-radius: 12px;"
         "  border-top-right-radius: 12px;"
-        "  margin-top: 12px;"
         "}"
         ".discog-host.discog-last {"
         "  border-bottom-left-radius: 12px;"
@@ -400,6 +398,36 @@ static void ensure_discog_css(void) {
 }
 
 /* ===== построение строк ===== */
+
+/* Клик по карточке (а не по всей ширине строки) запускает трек/открывает
+ * альбом. Строка списка не активна (см. discog_setup), поэтому клики вне
+ * карточки ничего не делают, а подсветка наведения живёт только на карточке. */
+static void on_discog_card_clicked(GtkGestureClick *gesture, int n_press, double x, double y,
+                                   gpointer user_data) {
+    (void)n_press; (void)x; (void)y; (void)user_data;
+    GtkWidget *card = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(gesture));
+    ViewDiscography *dv = g_object_get_data(G_OBJECT(card), "discog-view");
+    DiscogItem *item = g_object_get_data(G_OBJECT(card), "discog-item");
+    if (!dv || !item) return;
+
+    if (item->kind == DISCOG_ITEM_TRACK && item->track) {
+        if (dv->flat && item->flat_index < dv->flat->len) {
+            player_set_queue_and_play(dv->player, dv->flat, (int)item->flat_index);
+        }
+    } else if (item->kind == DISCOG_ITEM_ALBUM_HEADER && item->album &&
+               dv->on_open_album && item->album->album && *item->album->album) {
+        dv->on_open_album(item->album->album, item->album->album_artist, dv->on_open_data);
+    }
+}
+
+/* Клик только по самой карточке: строка растянута на всю ширину ради полосы
+ * прокрутки у края окна, поэтому активацию вешаем на содержимое строки. */
+static void discog_card_add_click(GtkWidget *card) {
+    GtkGesture *click = gtk_gesture_click_new();
+    gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(click), GDK_BUTTON_PRIMARY);
+    g_signal_connect(click, "released", G_CALLBACK(on_discog_card_clicked), NULL);
+    gtk_widget_add_controller(card, GTK_EVENT_CONTROLLER(click));
+}
 
 /* Заголовок альбома: обложка, название, подпись и шеврон. Клик открывает альбом. */
 static GtkWidget *build_album_header_row(void) {
@@ -436,6 +464,7 @@ static GtkWidget *build_album_header_row(void) {
     g_object_set_data(G_OBJECT(box), "cover-slot", cover_slot);
     g_object_set_data(G_OBJECT(box), "title-label", title);
     g_object_set_data(G_OBJECT(box), "sub-label", sub);
+    discog_card_add_click(box);
     return box;
 }
 
@@ -490,6 +519,7 @@ static GtkWidget *build_track_row(ViewDiscography *dv) {
     g_object_set_data(G_OBJECT(row), "title-label", title);
     g_object_set_data(G_OBJECT(row), "sub-label", sub);
     g_object_set_data(G_OBJECT(row), "dur-label", dur_lbl);
+    discog_card_add_click(row);
     return row;
 }
 
@@ -646,25 +676,48 @@ static void bind_track_row(GtkWidget *row, DiscogItem *item, ViewDiscography *dv
 static void discog_setup(GtkListItemFactory *factory, GtkListItem *li, gpointer user_data) {
     (void)factory; (void)user_data;
     gtk_list_item_set_child(li, NULL);
+    /* Строку делаем неактивной: клик и подсветка должны работать только по
+     * карточке, а не по всей ширине строки (см. discog_card_add_click). */
+    gtk_list_item_set_activatable(li, FALSE);
     g_object_set_data(G_OBJECT(li), "built-kind", GINT_TO_POINTER(-1));
 }
 
-/* Карточку строки центрируем по ширине через AdwClamp внутри строки GtkListView:
- * сама строка тянется на всю ширину (тогда полоса прокрутки уходит к краю окна),
- * а карточка ограничена по ширине и отцентрована. */
-/* Скругление внешних углов карточки в зависимости от места в группе релиза. */
-/* Оформление карточки (фон, подсветка, скругление) вешаем на саму строку
- * GtkListView — она занимает всю высоту ячейки, поэтому под содержимым не
- * остаётся прозрачных зазоров. */
-static void discog_host_apply(GtkWidget *host, DiscogItem *item) {
-    if (!host) return;
-    gtk_widget_add_css_class(host, "discog-host");
-    if (item->kind == DISCOG_ITEM_DISC_SEPARATOR) gtk_widget_add_css_class(host, "discog-sep-host");
-    else                                          gtk_widget_remove_css_class(host, "discog-sep-host");
-    if (item->group_first) gtk_widget_add_css_class(host, "discog-first");
-    else                   gtk_widget_remove_css_class(host, "discog-first");
-    if (item->group_last) gtk_widget_add_css_class(host, "discog-last");
-    else                  gtk_widget_remove_css_class(host, "discog-last");
+/* Строка GtkListView тянется на всю ширину области прокрутки — так полоса
+ * прокрутки уходит к краю окна, — а карточка ограничена по ширине и
+ * отцентрована через AdwClamp. Обёртка GtkBox нужна, чтобы верхний отступ
+ * первой карточки (margin-top у clamp) отсчитывал контейнер строки. */
+static GtkWidget *discog_wrap_row(GtkWidget *card) {
+    GtkWidget *clamp = adw_clamp_new();
+    adw_clamp_set_maximum_size(ADW_CLAMP(clamp), 900);
+    adw_clamp_set_tightening_threshold(ADW_CLAMP(clamp), 500);
+    gtk_widget_set_margin_start(clamp, 16);
+    gtk_widget_set_margin_end(clamp, 16);
+    adw_clamp_set_child(ADW_CLAMP(clamp), card);
+
+    GtkWidget *row = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_box_append(GTK_BOX(row), clamp);
+    return row;
+}
+
+/* Карточка — первый потомок clamp, clamp — первый потомок строки. */
+static GtkWidget *discog_row_card(GtkWidget *row) {
+    GtkWidget *clamp = row ? gtk_widget_get_first_child(row) : NULL;
+    return clamp ? gtk_widget_get_first_child(clamp) : NULL;
+}
+
+/* Скругление внешних углов карточки в зависимости от места в группе релиза.
+ * Оформление (фон, подсветка, скругление) вешаем на саму карточку, а не на
+ * внутреннюю строку GtkListView: строка растянута на всю ширину ради полосы
+ * прокрутки у края, поэтому фон не должен выходить за пределы карточки. */
+static void discog_host_apply(GtkWidget *card, DiscogItem *item) {
+    if (!card) return;
+    gtk_widget_add_css_class(card, "discog-host");
+    if (item->kind == DISCOG_ITEM_DISC_SEPARATOR) gtk_widget_add_css_class(card, "discog-sep-host");
+    else                                          gtk_widget_remove_css_class(card, "discog-sep-host");
+    if (item->group_first) gtk_widget_add_css_class(card, "discog-first");
+    else                   gtk_widget_remove_css_class(card, "discog-first");
+    if (item->group_last) gtk_widget_add_css_class(card, "discog-last");
+    else                  gtk_widget_remove_css_class(card, "discog-last");
 }
 
 static void discog_bind(GtkListItemFactory *factory, GtkListItem *li, gpointer user_data) {
@@ -678,9 +731,9 @@ static void discog_bind(GtkListItemFactory *factory, GtkListItem *li, gpointer u
     if (item->kind == DISCOG_ITEM_DISC_SEPARATOR) {
         gtk_list_item_set_child(li, NULL);
         GtkWidget *sep = create_discography_disc_separator(item->disc_number, item->disc_subtitle);
-        gtk_list_item_set_child(li, sep);
+        gtk_list_item_set_child(li, discog_wrap_row(sep));
         g_object_set_data(G_OBJECT(li), "built-kind", GINT_TO_POINTER(-1));
-        discog_host_apply(gtk_widget_get_parent(sep), item);
+        discog_host_apply(sep, item);
         return;
     }
 
@@ -689,12 +742,18 @@ static void discog_bind(GtkListItemFactory *factory, GtkListItem *li, gpointer u
         GtkWidget *card = (item->kind == DISCOG_ITEM_ALBUM_HEADER)
             ? build_album_header_row()
             : build_track_row(dv);
-        gtk_list_item_set_child(li, card);
+        gtk_list_item_set_child(li, discog_wrap_row(card));
         g_object_set_data(G_OBJECT(li), "built-kind", GINT_TO_POINTER((int)item->kind));
     }
 
-    GtkWidget *card = gtk_list_item_get_child(li);
-    discog_host_apply(gtk_widget_get_parent(card), item);
+    GtkWidget *row = gtk_list_item_get_child(li);
+    GtkWidget *clamp = gtk_widget_get_first_child(row);
+    GtkWidget *card = gtk_widget_get_first_child(clamp);
+    gtk_widget_set_margin_top(clamp, item->group_first ? 12 : 0);
+    discog_host_apply(card, item);
+    /* Обработчику клика нужны элемент и вид: запоминаем их на карточке. */
+    g_object_set_data(G_OBJECT(card), "discog-view", dv);
+    g_object_set_data(G_OBJECT(card), "discog-item", item);
 
     if (item->kind == DISCOG_ITEM_ALBUM_HEADER) {
         bind_album_header_row(card, item, dv);
@@ -705,7 +764,7 @@ static void discog_bind(GtkListItemFactory *factory, GtkListItem *li, gpointer u
 
 static void discog_unbind(GtkListItemFactory *factory, GtkListItem *li, gpointer user_data) {
     (void)factory; (void)user_data;
-    GtkWidget *card = gtk_list_item_get_child(li);
+    GtkWidget *card = discog_row_card(gtk_list_item_get_child(li));
     if (!card) return;
 
     /* Снимаем незавершённый запрос обложки и обнуляем трек меню: ячейка ушла с
@@ -718,28 +777,7 @@ static void discog_unbind(GtkListItemFactory *factory, GtkListItem *li, gpointer
     }
     playing_handler_unbind(card);
     menu_track_row_set_track(card, NULL);
-}
-
-/* ===== активация строк ===== */
-
-static void on_discog_activate(GtkListView *view, guint position, gpointer user_data) {
-    (void)view;
-    ViewDiscography *dv = user_data;
-    GObject *obj = g_list_model_get_item(G_LIST_MODEL(dv->store), position);
-    if (!obj) return;
-    DiscogItem *item = TUNES_DISCOG_ITEM(obj);
-
-    if (item->kind == DISCOG_ITEM_TRACK && item->track) {
-        /* Клик по треку/синглу запускает весь список релизов в порядке показа,
-         * начиная с выбранного трека. */
-        if (dv->flat && item->flat_index < dv->flat->len) {
-            player_set_queue_and_play(dv->player, dv->flat, (int)item->flat_index);
-        }
-    } else if (item->kind == DISCOG_ITEM_ALBUM_HEADER && item->album &&
-               dv->on_open_album && item->album->album && *item->album->album) {
-        dv->on_open_album(item->album->album, item->album->album_artist, dv->on_open_data);
-    }
-    g_object_unref(obj);
+    g_object_set_data(G_OBJECT(card), "discog-item", NULL);
 }
 
 /* ===== сборка модели ===== */
@@ -961,8 +999,6 @@ ViewDiscography *view_discography_new(Player *player, ViewDiscographySortMode so
     GtkNoSelection *sel = gtk_no_selection_new(G_LIST_MODEL(g_object_ref(dv->store)));
     dv->view = GTK_LIST_VIEW(gtk_list_view_new(GTK_SELECTION_MODEL(sel), factory));
     gtk_widget_add_css_class(GTK_WIDGET(dv->view), "discog-list");
-    gtk_list_view_set_single_click_activate(dv->view, TRUE);
-    g_signal_connect(dv->view, "activate", G_CALLBACK(on_discog_activate), dv);
 
     dv->empty_lbl = gtk_label_new(_("Нет релизов выбранного типа."));
     gtk_widget_add_css_class(dv->empty_lbl, "dim-label");
@@ -981,20 +1017,14 @@ ViewDiscography *view_discography_new(Player *player, ViewDiscographySortMode so
     gtk_widget_set_vexpand(dv->scrolled, TRUE);
 
     GtkWidget *inner = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_set_vexpand(inner, TRUE);
     gtk_box_append(GTK_BOX(inner), dv->scrolled);
     gtk_box_append(GTK_BOX(inner), dv->empty_lbl);
 
-    /* Ограничиваем ширину списка и центрируем его. Вместе со скроллером внутри
-     * clamp строки карточек заполняют строку списка по высоте (без зазоров), а
-     * полоса прокрутки идёт по правому краю ограниченной области. */
-    GtkWidget *clamp = adw_clamp_new();
-    adw_clamp_set_maximum_size(ADW_CLAMP(clamp), 900);
-    adw_clamp_set_tightening_threshold(ADW_CLAMP(clamp), 500);
-    gtk_widget_set_margin_start(clamp, 16);
-    gtk_widget_set_margin_end(clamp, 16);
-    gtk_widget_set_vexpand(clamp, TRUE);
-    adw_clamp_set_child(ADW_CLAMP(clamp), inner);
-    dv->widget = clamp;
+    /* Область прокрутки занимает всю ширину страницы, поэтому полоса прокрутки
+     * идёт по краю окна. Ширина карточек ограничивается и центрируется внутри
+     * строк списка (см. discog_wrap_row). */
+    dv->widget = inner;
 
     return dv;
 }
