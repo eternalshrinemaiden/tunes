@@ -1,6 +1,7 @@
 #include "track_menu.h"
 
 #include "favorites.h"
+#include "ui_helpers.h"
 
 #include <glib/gi18n.h>
 
@@ -61,20 +62,9 @@ void track_menu_set_playlist_cbs(TrackIsFavoriteFn is_favorite,
 }
 
 static void ensure_favorite_css(void) {
-    static gboolean loaded = FALSE;
-    if (loaded) return;
-    loaded = TRUE;
-
-    GtkCssProvider *css = gtk_css_provider_new();
-    /* Закрашенное сердечко (трек в «Любимых») — красное. */
-    gtk_css_provider_load_from_string(css,
-        ".denchiku-favorite, .denchiku-favorite image {"
-        "  color: #e01b24;"
-        "}");
-    gtk_style_context_add_provider_for_display(gdk_display_get_default(),
-                                               GTK_STYLE_PROVIDER(css),
-                                               GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-    g_object_unref(css);
+    /* Цвет сердечка теперь общий дизайн-токен (@denchiku_favorite), поэтому
+     * отдельный провайдер не нужен — достаточно инициализировать токены. */
+    ui_theme_init();
 }
 
 /* Виды «сердечек»: трек (в «Любимых треках»), альбом и исполнитель (пометка

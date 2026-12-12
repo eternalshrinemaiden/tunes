@@ -14,6 +14,31 @@ GtkWidget *ui_create_min_width_bin(GtkWidget *child);
  * контейнере квадрат превращается в прямоугольник, а круглый аватар — в овал. */
 GtkWidget *ui_create_fixed_size_bin(GtkWidget *child, int size);
 
+/* ================= общие дизайн-токены =================
+ * Загружает единый CSS-провайдер с именованными цветами (@denchiku_favorite,
+ * @denchiku_viewer_bg) и утилитарными классами (hover карточек, рамка играющего,
+ * цвет «эквалайзера»). Вызывается из мест, которые на эти токены опираются;
+ * повторный вызов безвреден. */
+void       ui_theme_init(void);
+
+/* Анимированный индикатор воспроизведения («эквалайзер»): три столбика,
+ * колеблющиеся по синусоиде. Анимация идёт только пока виджет виден (map/unmap),
+ * цвет берётся из CSS-класса .denchiku-equalizer (@accent_color). */
+GtkWidget *ui_create_equalizer(void);
+
+/* Обёртка над ребёнком, плавно увеличивающая его при наведении курсора (масштаб
+ * рисуется только в snapshot, раскладка не меняется). Для интерактивной обложки. */
+GtkWidget *ui_create_hover_scale(GtkWidget *child);
+
+/* Регистрирует оверлей окна, в который кладётся слой просмотра обложки. */
+void       ui_set_cover_viewer_host(GtkOverlay *host);
+
+/* Открывает обложку крупно поверх содержимого окна (без затемнения и подписи);
+ * окно слоя подстраивается под пропорции обложки. Закрывается кликом по области
+ * вокруг обложки или клавишей Esc (клик по самой обложке ничего не делает). */
+void       ui_cover_viewer_present(GtkWindow *parent, const char *cover_path,
+                                   const char *title, const char *subtitle);
+
 /* Общий приём «не задавать минимальную ширину»: измеряет ребёнка и обнуляет
  * минимальную ширину по горизонтали (натуральную сохраняет). Используется
  * обёртками, которые не должны раздувать минимум AdwBottomSheet. */
@@ -36,6 +61,15 @@ GtkWidget *ui_create_sidebar_section_header(const char *title, GtkWidget *suffix
 void       ui_set_row_playing(AdwActionRow *row, gboolean is_playing);
 
 GtkWidget *ui_create_content_header(AdwOverlaySplitView *split_view);
+
+/* Заголовок раздела в контентной шапке: «Название · N». Создаёт AdwWindowTitle,
+ * ставит его заголовком шапки и возвращает виджет титула для последующих
+ * обновлений счётчика (см. ui_content_header_set_count). */
+GtkWidget *ui_content_header_title(GtkWidget *header_bar, const char *title);
+
+/* Обновляет заголовок счётчиком элементов: count == 0 — только название. */
+void       ui_content_header_set_count(GtkWidget *title_widget, const char *title,
+                                       guint count);
 
 /* Связанная группа «Воспроизвести» (акцентная иконка) + «Перемешать»
  * (переключатель): визуально единый split-button. Возвращает контейнер для

@@ -18,6 +18,8 @@ struct _PlaylistsView {
     AdwNavigationView *nav;
     AdwNavigationPage *root;
     TrackList *track_list;
+    GtkWidget *list_stack;      /* треки либо пустое состояние */
+    GtkWidget *empty_page;      /* AdwStatusPage пустого плейлиста */
     ViewControls *controls;
     GtkWidget *title_widget;
     GtkWidget *play_btn;
@@ -90,6 +92,23 @@ static void fill_current(PlaylistsView *pv) {
     g_free(sub);
     gtk_widget_set_sensitive(pv->play_btn, n > 0);
     gtk_widget_set_sensitive(pv->shuffle_btn, n > 0);
+
+    /* Пустой плейлист или отсутствие выбранного — показываем подсказку. */
+    if (pv->empty_page) {
+        if (pl) {
+            adw_status_page_set_title(ADW_STATUS_PAGE(pv->empty_page), _("Плейлист пуст"));
+            adw_status_page_set_description(ADW_STATUS_PAGE(pv->empty_page),
+                _("Добавьте треки через меню трека."));
+        } else {
+            adw_status_page_set_title(ADW_STATUS_PAGE(pv->empty_page), _("Выберите плейлист"));
+            adw_status_page_set_description(ADW_STATUS_PAGE(pv->empty_page),
+                _("Создайте плейлист кнопкой «+» или откройте существующий."));
+        }
+    }
+    if (pv->list_stack) {
+        gtk_stack_set_visible_child_name(GTK_STACK(pv->list_stack),
+            n > 0 ? "list" : "empty");
+    }
 }
 
 /* ===================== боковая панель ===================== */
@@ -398,7 +417,18 @@ PlaylistsView *playlists_view_new(Player *player, AdwOverlaySplitView *split_vie
 
     AdwToolbarView *tv = ADW_TOOLBAR_VIEW(adw_toolbar_view_new());
     adw_toolbar_view_add_top_bar(tv, hb);
-    adw_toolbar_view_set_content(tv, track_list_get_widget(pv->track_list));
+
+    /* Треки и пустое состояние в одном стеке. */
+    pv->list_stack = gtk_stack_new();
+    gtk_stack_set_transition_type(GTK_STACK(pv->list_stack), GTK_STACK_TRANSITION_TYPE_CROSSFADE);
+    gtk_stack_add_named(GTK_STACK(pv->list_stack), track_list_get_widget(pv->track_list), "list");
+    AdwStatusPage *empty = ADW_STATUS_PAGE(adw_status_page_new());
+    adw_status_page_set_icon_name(empty, "folder-music-symbolic");
+    adw_status_page_set_title(empty, _("Выберите плейлист"));
+    pv->empty_page = GTK_WIDGET(empty);
+    gtk_stack_add_named(GTK_STACK(pv->list_stack), pv->empty_page, "empty");
+    gtk_stack_set_visible_child_name(GTK_STACK(pv->list_stack), "empty");
+    adw_toolbar_view_set_content(tv, pv->list_stack);
 
     AdwNavigationPage *root = adw_navigation_page_new(GTK_WIDGET(tv), _("Плейлисты"));
     g_object_set_data(G_OBJECT(root), "playing-tracklist", pv->track_list);

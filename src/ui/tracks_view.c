@@ -15,6 +15,8 @@ struct _TracksView {
     AdwNavigationPage *root;
     TrackList *list;
     ViewControls *controls;
+    GtkWidget *list_stack; /* список либо пустое состояние (AdwStatusPage) */
+    GtkWidget *title_widget; /* титул шапки со счётчиком */
     GtkWidget *play_btn;
     GtkWidget *shuffle_btn;
     /* Намерение перемешивания: сам переключатель текущее воспроизведение не
@@ -66,6 +68,7 @@ TracksView *tracks_view_new(Player *player, AdwOverlaySplitView *split_view,
     tv->list = track_list_new(player, &cfg);
 
     GtkWidget *hb = ui_create_content_header(split_view);
+    tv->title_widget = ui_content_header_title(hb, singles_only ? _("Синглы") : _("Треки"));
     GtkWidget *play_group = ui_create_play_shuffle_group(&tv->play_btn, &tv->shuffle_btn);
     g_signal_connect(tv->play_btn, "clicked", G_CALLBACK(on_play_all_clicked), tv);
     g_signal_connect(tv->shuffle_btn, "toggled", G_CALLBACK(on_shuffle_toggled), tv);
@@ -76,7 +79,22 @@ TracksView *tracks_view_new(Player *player, AdwOverlaySplitView *split_view,
     gtk_widget_add_css_class(GTK_WIDGET(toolbar_view), "view");
     adw_toolbar_view_set_top_bar_style(toolbar_view, ADW_TOOLBAR_FLAT);
     adw_toolbar_view_add_top_bar(toolbar_view, hb);
-    adw_toolbar_view_set_content(toolbar_view, track_list_get_widget(tv->list));
+
+    /* Список треков и пустое состояние в одном стеке: пустая медиатека не должна
+     * показывать просто пустое поле. */
+    GtkWidget *list_stack = gtk_stack_new();
+    gtk_stack_set_transition_type(GTK_STACK(list_stack), GTK_STACK_TRANSITION_TYPE_CROSSFADE);
+    gtk_stack_add_named(GTK_STACK(list_stack), track_list_get_widget(tv->list), "list");
+    AdwStatusPage *empty = ADW_STATUS_PAGE(adw_status_page_new());
+    adw_status_page_set_icon_name(empty, singles_only ? "audio-x-generic-symbolic"
+                                                      : "folder-music-symbolic");
+    adw_status_page_set_title(empty, singles_only ? _("Нет синглов") : _("Нет треков"));
+    adw_status_page_set_description(empty,
+        _("Добавьте музыку в папку «Музыка» или обновите медиатеку."));
+    gtk_stack_add_named(GTK_STACK(list_stack), GTK_WIDGET(empty), "empty");
+    gtk_stack_set_visible_child_name(GTK_STACK(list_stack), "empty");
+    tv->list_stack = list_stack;
+    adw_toolbar_view_set_content(toolbar_view, list_stack);
 
     AdwNavigationPage *root = adw_navigation_page_new(GTK_WIDGET(toolbar_view),
                                                       singles_only ? _("Синглы") : _("Треки"));
@@ -115,6 +133,12 @@ void tracks_view_set_tracks(TracksView *tv, GPtrArray *tracks) {
     Track *cur = player_get_current_track(tv->player);
     track_list_set_playing_uri(tv->list, cur ? cur->uri : NULL);
     gtk_widget_set_sensitive(tv->play_btn, tv->display && tv->display->len > 0);
+    /* Пусто (нет медиатеки или нет синглов) — показываем подсказку. */
+    gtk_stack_set_visible_child_name(GTK_STACK(tv->list_stack),
+        (tv->display && tv->display->len > 0) ? "list" : "empty");
+    ui_content_header_set_count(tv->title_widget,
+        tv->singles_only ? _("Синглы") : _("Треки"),
+        tv->display ? tv->display->len : 0);
 }
 
 /* Страница альбома кладётся в стек этого раздела: раздел «Треки» не

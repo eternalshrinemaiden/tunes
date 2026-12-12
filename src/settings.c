@@ -22,10 +22,10 @@ static GMutex g_folders_mutex;
 static guint g_play_count_percent = SETTINGS_PLAY_COUNT_PERCENT_DEFAULT;
 
 static const char *ARTISTS_SEPARATORS[] = {
-    ",", ";", "&", "feat", "ft", "featuring", "vs", "versus", NULL
+    ",", ";", "feat", "ft", "featuring", "vs", "versus", NULL
 };
 static const char *GENRES_SEPARATORS[] = {
-    ",", ";", "/", "&", NULL
+    ",", ";", "/", NULL
 };
 
 static char *settings_filepath(void) {

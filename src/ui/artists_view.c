@@ -56,6 +56,7 @@ struct _ArtistsView {
     GListStore *store;
     ViewControls *controls;
     MediaBrowser *browser;
+    GtkWidget *title_widget; /* титул шапки со счётчиком */
 
     GHashTable *index; /* имя -> GPtrArray<Track*> (заимствованы) */
 };
@@ -185,6 +186,12 @@ static void rebuild_store(ArtistsView *arv) {
         g_list_store_splice(arv->store, 0, 0, items->pdata, items->len);
     }
     g_ptr_array_unref(items);
+
+    /* Шапка раздела показывает число исполнителей. */
+    ui_content_header_set_count(arv->title_widget,
+        arv->liked_only ? _("Любимые артисты")
+        : arv->album_only ? _("Артисты альбомов") : _("Исполнители"),
+        g_list_model_get_n_items(G_LIST_MODEL(arv->store)));
 }
 
 static void on_favorites_changed(gpointer user_data) {
@@ -236,11 +243,19 @@ ArtistsView *artists_view_new(Player *player, AdwOverlaySplitView *split_view, A
         .get_date = NULL,
         .make_menu = make_artist_menu,
         .round_covers = TRUE,
+        .empty_icon = "system-users-symbolic",
+        .empty_title = arv->liked_only ? _("Нет любимых артистов")
+                       : arv->album_only ? _("Нет артистов альбомов")
+                                         : _("Нет исполнителей"),
+        .empty_description = _("Добавьте музыку в папку «Музыка» или обновите медиатеку."),
     };
 
     arv->browser = media_browser_new(arv->store, arv->controls, &cfg, on_artist_activated, arv);
 
     GtkWidget *hb = ui_create_content_header(split_view);
+    arv->title_widget = ui_content_header_title(hb,
+        arv->liked_only ? _("Любимые артисты")
+        : arv->album_only ? _("Артисты альбомов") : _("Исполнители"));
     adw_header_bar_pack_end(ADW_HEADER_BAR(hb), view_controls_get_widget(arv->controls));
 
     AdwToolbarView *tv = ADW_TOOLBAR_VIEW(adw_toolbar_view_new());

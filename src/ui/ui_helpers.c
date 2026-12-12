@@ -1,6 +1,7 @@
 #include "ui_helpers.h"
 #include "track.h"
 #include <gdk-pixbuf/gdk-pixbuf.h>
+#include <gdk/gdkkeysyms.h>
 #include <glib/gi18n.h>
 
 /* ================= Контейнер, не задающий минимальную ширину =================
@@ -140,6 +141,392 @@ GtkWidget *ui_create_fixed_size_bin(GtkWidget *child, int size) {
     return GTK_WIDGET(bin);
 }
 
+/* ================= общие дизайн-токены =================
+ * Единый набор именованных цветов и утилитарных классов, чтобы одинаковые
+ * значения (красное «любимое», фон просмотра обложки, hover карточек, рамка
+ * играющего) не дублировались по файлам. Значения переживают смену темы: цвета,
+ * зависящие от темы, задаются через @accent_color и т.п. */
+void ui_theme_init(void) {
+    static gboolean loaded = FALSE;
+    if (loaded) return;
+    loaded = TRUE;
+
+    GtkCssProvider *css = gtk_css_provider_new();
+    gtk_css_provider_load_from_string(css,
+        "@define-color denchiku_favorite #e01b24;"
+        "@define-color denchiku_viewer_bg #000000;"
+        /* Закрашенное сердечко (трек/альбом/исполнитель в «Любимых») — красное. */
+        ".denchiku-favorite, .denchiku-favorite image { color: @denchiku_favorite; }"
+        /* Цвет «эквалайзера» — акцент системы (столбики рисуются в его цвет). */
+        ".denchiku-equalizer { color: @accent_color; }");
+    gtk_style_context_add_provider_for_display(gdk_display_get_default(),
+                                               GTK_STYLE_PROVIDER(css),
+                                               GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    g_object_unref(css);
+}
+
+/* ================= индикатор воспроизведения («эквалайзер») =================
+ * Три столбика разной высоты, колеблющиеся по синусоиде. Рисуется прямо в
+ * snapshot (без дочерних виджетов), поэтому не дёргает раскладку. Анимация идёт
+ * только пока виджет виден: тик-колбэк вешается на map и снимается на unmap —
+ * скрытая строка не тратит кадры. Цвет берём из CSS (класс .denchiku-equalizer
+ * → @accent_color), чтобы индикатор следовал теме и акценту системы. */
+#define DENCHIKU_TYPE_EQUALIZER (denchiku_equalizer_get_type())
+G_DECLARE_FINAL_TYPE(DenchikuEqualizer, denchiku_equalizer, DENCHIKU, EQUALIZER, GtkWidget)
+
+struct _DenchikuEqualizer {
+    GtkWidget parent_instance;
+    guint tick_id;
+    double phase;
+};
+
+G_DEFINE_FINAL_TYPE(DenchikuEqualizer, denchiku_equalizer, GTK_TYPE_WIDGET)
+
+#define EQ_BARS   3
+#define EQ_WIDTH  14
+#define EQ_HEIGHT 14
+#define EQ_BAR_W  3.0
+
+static gboolean denchiku_equalizer_tick(GtkWidget *widget, GdkFrameClock *clock,
+                                        gpointer user_data) {
+    (void)clock; (void)user_data;
+    DenchikuEqualizer *self = DENCHIKU_EQUALIZER(widget);
+    self->phase += 0.012;
+    if (self->phase > 1.0e6) self->phase = 0.0;
+    gtk_widget_queue_draw(widget);
+    return G_SOURCE_CONTINUE;
+}
+
+static void denchiku_equalizer_map(GtkWidget *widget) {
+    DenchikuEqualizer *self = DENCHIKU_EQUALIZER(widget);
+    if (self->tick_id == 0) {
+        self->tick_id = gtk_widget_add_tick_callback(
+            widget, denchiku_equalizer_tick, NULL, NULL);
+    }
+    GTK_WIDGET_CLASS(denchiku_equalizer_parent_class)->map(widget);
+}
+
+static void denchiku_equalizer_unmap(GtkWidget *widget) {
+    DenchikuEqualizer *self = DENCHIKU_EQUALIZER(widget);
+    if (self->tick_id) {
+        gtk_widget_remove_tick_callback(widget, self->tick_id);
+        self->tick_id = 0;
+    }
+    GTK_WIDGET_CLASS(denchiku_equalizer_parent_class)->unmap(widget);
+}
+
+static void denchiku_equalizer_measure(GtkWidget *widget, GtkOrientation orientation,
+                                       int for_size, int *minimum, int *natural,
+                                       int *minimum_baseline, int *natural_baseline) {
+    (void)widget; (void)for_size;
+    int size = (orientation == GTK_ORIENTATION_HORIZONTAL) ? EQ_WIDTH : EQ_HEIGHT;
+    if (minimum) *minimum = size;
+    if (natural) *natural = size;
+    if (minimum_baseline) *minimum_baseline = -1;
+    if (natural_baseline) *natural_baseline = -1;
+}
+
+/* Треугольная волна в [0,1] без libm (sin тянул бы зависимость от -lm): берём
+ * дробную часть фазы и «отражаем» вторую половину периода. */
+static double eq_triangle(double phase) {
+    double frac = phase - (double)(long)phase; /* phase >= 0 */
+    return (frac < 0.5) ? frac * 2.0 : (1.0 - frac) * 2.0;
+}
+
+static void denchiku_equalizer_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
+    DenchikuEqualizer *self = DENCHIKU_EQUALIZER(widget);
+
+    int w = gtk_widget_get_width(widget);
+    int h = gtk_widget_get_height(widget);
+    if (w <= 0 || h <= 0) return;
+
+    GdkRGBA color;
+    gtk_widget_get_color(widget, &color);
+
+    double bw = EQ_BAR_W;
+    double gap = (w - EQ_BARS * bw) / (EQ_BARS + 1);
+    if (gap < 0) gap = 0;
+
+    for (int i = 0; i < EQ_BARS; i++) {
+        /* Каждый столбик со своим сдвигом фазы — столбики колеблются не синхронно. */
+        double f = 0.30 + 0.70 * eq_triangle(self->phase + i * 0.41);
+        double bh = f * h;
+        if (bh < 2) bh = 2;
+        double x = gap + i * (bw + gap);
+        graphene_rect_t r = GRAPHENE_RECT_INIT((float)x, (float)(h - bh), (float)bw, (float)bh);
+        gtk_snapshot_append_color(snapshot, &color, &r);
+    }
+}
+
+static void denchiku_equalizer_class_init(DenchikuEqualizerClass *klass) {
+    GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
+    wc->snapshot = denchiku_equalizer_snapshot;
+    wc->map = denchiku_equalizer_map;
+    wc->unmap = denchiku_equalizer_unmap;
+    wc->measure = denchiku_equalizer_measure;
+}
+
+static void denchiku_equalizer_init(DenchikuEqualizer *self) {
+    self->tick_id = 0;
+    self->phase = 0.0;
+    gtk_widget_set_halign(GTK_WIDGET(self), GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(GTK_WIDGET(self), GTK_ALIGN_CENTER);
+    gtk_widget_set_hexpand(GTK_WIDGET(self), FALSE);
+    gtk_widget_set_vexpand(GTK_WIDGET(self), FALSE);
+    gtk_widget_add_css_class(GTK_WIDGET(self), "denchiku-equalizer");
+}
+
+GtkWidget *ui_create_equalizer(void) {
+    return g_object_new(DENCHIKU_TYPE_EQUALIZER, NULL);
+}
+
+/* ================= плавное увеличение по наведению =================
+ * Обёртка над ребёнком, увеличивающая его при наведении курсора. Масштаб
+ * применяется только при отрисовке (snapshot), поэтому раскладка не меняется.
+ * Нужна обложке шапки: клик открывает просмотр, а лёгкое увеличение подсказывает
+ * интерактивность. */
+#define DENCHIKU_TYPE_HOVER_SCALE (denchiku_hover_scale_get_type())
+G_DECLARE_FINAL_TYPE(DenchikuHoverScale, denchiku_hover_scale, DENCHIKU, HOVER_SCALE, GtkWidget)
+
+struct _DenchikuHoverScale {
+    GtkWidget parent_instance;
+    GtkWidget *child;
+    double scale;
+    double target;
+    guint tick_id;
+};
+
+G_DEFINE_FINAL_TYPE(DenchikuHoverScale, denchiku_hover_scale, GTK_TYPE_WIDGET)
+
+#define HOVER_SCALE_MAX 1.05
+
+static gboolean hover_scale_tick(GtkWidget *widget, GdkFrameClock *clock, gpointer user_data) {
+    (void)clock; (void)user_data;
+    DenchikuHoverScale *self = DENCHIKU_HOVER_SCALE(widget);
+    double diff = self->target - self->scale;
+    self->scale += diff * 0.22;
+    double mag = diff < 0 ? -diff : diff;
+    if (mag < 0.0015) {
+        self->scale = self->target;
+        self->tick_id = 0;
+        gtk_widget_queue_draw(widget);
+        return G_SOURCE_REMOVE;
+    }
+    gtk_widget_queue_draw(widget);
+    return G_SOURCE_CONTINUE;
+}
+
+static void hover_scale_set_target(DenchikuHoverScale *self, double target) {
+    self->target = target;
+    if (self->tick_id == 0) {
+        self->tick_id = gtk_widget_add_tick_callback(GTK_WIDGET(self), hover_scale_tick,
+                                                     NULL, NULL);
+    }
+}
+
+static void on_hover_scale_enter(GtkEventControllerMotion *c, double x, double y, gpointer u) {
+    (void)c; (void)x; (void)y;
+    hover_scale_set_target(u, HOVER_SCALE_MAX);
+}
+
+static void on_hover_scale_leave(GtkEventControllerMotion *c, gpointer u) {
+    (void)c;
+    hover_scale_set_target(u, 1.0);
+}
+
+static void denchiku_hover_scale_measure(GtkWidget *widget, GtkOrientation orientation,
+                                         int for_size, int *minimum, int *natural,
+                                         int *minimum_baseline, int *natural_baseline) {
+    DenchikuHoverScale *self = DENCHIKU_HOVER_SCALE(widget);
+    if (self->child) {
+        gtk_widget_measure(self->child, orientation, for_size, minimum, natural,
+                           minimum_baseline, natural_baseline);
+    } else {
+        if (minimum) *minimum = 0;
+        if (natural) *natural = 0;
+    }
+}
+
+static void denchiku_hover_scale_size_allocate(GtkWidget *widget, int width, int height,
+                                               int baseline) {
+    DenchikuHoverScale *self = DENCHIKU_HOVER_SCALE(widget);
+    if (self->child) gtk_widget_allocate(self->child, width, height, baseline, NULL);
+}
+
+static void denchiku_hover_scale_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
+    DenchikuHoverScale *self = DENCHIKU_HOVER_SCALE(widget);
+    if (!self->child) return;
+    if (self->scale == 1.0) {
+        gtk_widget_snapshot_child(widget, self->child, snapshot);
+        return;
+    }
+    /* Масштаб вокруг центра: сдвиг в центр, масштаб, сдвиг обратно. */
+    int w = gtk_widget_get_width(widget);
+    int h = gtk_widget_get_height(widget);
+    gtk_snapshot_save(snapshot);
+    gtk_snapshot_translate(snapshot, &GRAPHENE_POINT_INIT(w / 2.0f, h / 2.0f));
+    gtk_snapshot_scale(snapshot, (float)self->scale, (float)self->scale);
+    gtk_snapshot_translate(snapshot, &GRAPHENE_POINT_INIT(-w / 2.0f, -h / 2.0f));
+    gtk_widget_snapshot_child(widget, self->child, snapshot);
+    gtk_snapshot_restore(snapshot);
+}
+
+static void denchiku_hover_scale_dispose(GObject *object) {
+    DenchikuHoverScale *self = DENCHIKU_HOVER_SCALE(object);
+    if (self->tick_id) {
+        gtk_widget_remove_tick_callback(GTK_WIDGET(self), self->tick_id);
+        self->tick_id = 0;
+    }
+    g_clear_pointer(&self->child, gtk_widget_unparent);
+    G_OBJECT_CLASS(denchiku_hover_scale_parent_class)->dispose(object);
+}
+
+static void denchiku_hover_scale_class_init(DenchikuHoverScaleClass *klass) {
+    GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
+    wc->measure = denchiku_hover_scale_measure;
+    wc->size_allocate = denchiku_hover_scale_size_allocate;
+    wc->snapshot = denchiku_hover_scale_snapshot;
+    G_OBJECT_CLASS(klass)->dispose = denchiku_hover_scale_dispose;
+}
+
+static void denchiku_hover_scale_init(DenchikuHoverScale *self) {
+    self->child = NULL;
+    self->scale = 1.0;
+    self->target = 1.0;
+    self->tick_id = 0;
+    GtkEventController *motion = gtk_event_controller_motion_new();
+    g_signal_connect(motion, "enter", G_CALLBACK(on_hover_scale_enter), self);
+    g_signal_connect(motion, "leave", G_CALLBACK(on_hover_scale_leave), self);
+    gtk_widget_add_controller(GTK_WIDGET(self), motion);
+}
+
+GtkWidget *ui_create_hover_scale(GtkWidget *child) {
+    DenchikuHoverScale *self = g_object_new(DENCHIKU_TYPE_HOVER_SCALE, NULL);
+    self->child = child;
+    gtk_widget_set_parent(child, GTK_WIDGET(self));
+    return GTK_WIDGET(self);
+}
+
+/* ================= просмотр обложки =================
+ * Показывает обложку крупно поверх содержимого окна (отдельный слой, без
+ * затемнения). Клик по области вокруг обложки закрывает просмотр, клик по самой
+ * обложке — нет; также закрывает Esc. Окно подстраивается под пропорции обложки.
+ * Слой создаётся один раз на хост-оверлей окна (см. ui_set_cover_viewer_host). */
+static GtkOverlay *cover_viewer_host;
+static GtkWidget *cover_viewer_root; /* прозрачный слой на всё окно */
+static GtkWidget *cover_viewer_slot; /* место под обложку (по центру) */
+static GtkWidget *cover_viewer_pic;  /* текущая обложка, либо NULL */
+
+static void cover_viewer_hide(void) {
+    if (!cover_viewer_root) return;
+    if (cover_viewer_pic) {
+        gtk_box_remove(GTK_BOX(cover_viewer_slot), cover_viewer_pic);
+        cover_viewer_pic = NULL;
+    }
+    gtk_widget_set_visible(cover_viewer_root, FALSE);
+}
+
+/* Клик по свободной области вокруг обложки закрывает просмотр. */
+static void on_cover_viewer_bg_click(GtkGestureClick *gesture, int n_press,
+                                     double x, double y, gpointer user_data) {
+    (void)gesture; (void)n_press; (void)x; (void)y; (void)user_data;
+    cover_viewer_hide();
+}
+
+/* Клик по самой обложке ничего не делает и не доходит до фонового обработчика. */
+static void on_cover_viewer_cover_click(GtkGestureClick *gesture, int n_press,
+                                        double x, double y, gpointer user_data) {
+    (void)n_press; (void)x; (void)y; (void)user_data;
+    gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_CLAIMED);
+}
+
+static gboolean on_cover_viewer_key(GtkEventControllerKey *ctrl, guint keyval,
+                                    guint keycode, GdkModifierType state,
+                                    gpointer user_data) {
+    (void)ctrl; (void)keycode; (void)state; (void)user_data;
+    if (keyval == GDK_KEY_Escape) {
+        cover_viewer_hide();
+        return TRUE;
+    }
+    return FALSE;
+}
+
+void ui_set_cover_viewer_host(GtkOverlay *host) {
+    if (cover_viewer_host || !host) return;
+    cover_viewer_host = host;
+
+    cover_viewer_root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_set_halign(cover_viewer_root, GTK_ALIGN_FILL);
+    gtk_widget_set_valign(cover_viewer_root, GTK_ALIGN_FILL);
+    gtk_widget_set_focusable(cover_viewer_root, TRUE);
+    /* Фон без заливки: затемнения нет, но область ловит клики. */
+    GtkGesture *bg = gtk_gesture_click_new();
+    g_signal_connect(bg, "pressed", G_CALLBACK(on_cover_viewer_bg_click), NULL);
+    gtk_widget_add_controller(cover_viewer_root, GTK_EVENT_CONTROLLER(bg));
+
+    cover_viewer_slot = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_set_halign(cover_viewer_slot, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(cover_viewer_slot, GTK_ALIGN_CENTER);
+    gtk_widget_set_hexpand(cover_viewer_slot, TRUE);
+    gtk_widget_set_vexpand(cover_viewer_slot, TRUE);
+    gtk_box_append(GTK_BOX(cover_viewer_root), cover_viewer_slot);
+
+    GtkEventController *key = gtk_event_controller_key_new();
+    g_signal_connect(key, "key-pressed", G_CALLBACK(on_cover_viewer_key), NULL);
+    gtk_widget_add_controller(cover_viewer_root, key);
+
+    gtk_widget_set_visible(cover_viewer_root, FALSE);
+    gtk_overlay_add_overlay(host, cover_viewer_root);
+}
+
+void ui_cover_viewer_present(GtkWindow *parent, const char *cover_path,
+                             const char *title, const char *subtitle) {
+    (void)parent; (void)title; (void)subtitle; /* подпись не показываем */
+    if (!cover_path || !*cover_path || !cover_viewer_host) return;
+
+    if (cover_viewer_pic) {
+        gtk_box_remove(GTK_BOX(cover_viewer_slot), cover_viewer_pic);
+        cover_viewer_pic = NULL;
+    }
+
+    /* Размер обложки — по её пропорциям: квадратная обложка даёт квадрат, широкая
+     * или высокая — соответствующий прямоугольник. */
+    GdkTexture *tex = ui_create_cover_texture(cover_path, 640);
+    if (!tex) return;
+
+    int tw = gdk_texture_get_width(tex);
+    int th = gdk_texture_get_height(tex);
+    int max_side = 560;
+    int w, h;
+    if (tw >= th) {
+        w = max_side;
+        h = MAX(1, (int)((gint64)max_side * th / tw));
+    } else {
+        h = max_side;
+        w = MAX(1, (int)((gint64)max_side * tw / th));
+    }
+
+    GtkWidget *pic = gtk_picture_new_for_paintable(GDK_PAINTABLE(tex));
+    g_object_unref(tex);
+    gtk_picture_set_content_fit(GTK_PICTURE(pic), GTK_CONTENT_FIT_CONTAIN);
+    gtk_picture_set_can_shrink(GTK_PICTURE(pic), TRUE);
+    gtk_widget_set_halign(pic, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(pic, GTK_ALIGN_CENTER);
+    gtk_widget_set_hexpand(pic, FALSE);
+    gtk_widget_set_vexpand(pic, FALSE);
+    gtk_widget_set_size_request(pic, w, h);
+
+    GtkGesture *cover_click = gtk_gesture_click_new();
+    g_signal_connect(cover_click, "pressed", G_CALLBACK(on_cover_viewer_cover_click), NULL);
+    gtk_widget_add_controller(pic, GTK_EVENT_CONTROLLER(cover_click));
+
+    gtk_box_append(GTK_BOX(cover_viewer_slot), pic);
+    cover_viewer_pic = pic;
+
+    gtk_widget_set_visible(cover_viewer_root, TRUE);
+    gtk_widget_grab_focus(cover_viewer_root);
+}
+
 GtkWidget *ui_create_sidebar_row_content(const char *title, const char *icon_name) {
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
     gtk_widget_set_margin_top(box, 8);
@@ -196,17 +583,18 @@ GtkWidget *ui_create_sidebar_section_header(const char *title, GtkWidget *suffix
 }
 
 void ui_set_row_playing(AdwActionRow *row, gboolean is_playing) {
+    GtkWidget *w = GTK_WIDGET(row);
     GtkWidget *existing_icon = g_object_get_data(G_OBJECT(row), "playing-icon");
 
     if (is_playing) {
-        gtk_widget_add_css_class(GTK_WIDGET(row), "accent");
+        gtk_widget_add_css_class(w, "accent");
         if (!existing_icon) {
-            GtkWidget *icon = gtk_image_new_from_icon_name("media-playback-start-symbolic");
+            GtkWidget *icon = ui_create_equalizer();
             adw_action_row_add_prefix(row, icon);
             g_object_set_data(G_OBJECT(row), "playing-icon", icon);
         }
     } else {
-        gtk_widget_remove_css_class(GTK_WIDGET(row), "accent");
+        gtk_widget_remove_css_class(w, "accent");
         if (existing_icon) {
             adw_action_row_remove(row, existing_icon);
             g_object_set_data(G_OBJECT(row), "playing-icon", NULL);
@@ -230,6 +618,40 @@ GtkWidget *ui_create_content_header(AdwOverlaySplitView *split_view) {
     adw_header_bar_pack_start(hb, toggle_btn);
 
     return GTK_WIDGET(hb);
+}
+
+GtkWidget *ui_content_header_title(GtkWidget *header_bar, const char *title) {
+    /* Свой титул вместо AdwWindowTitle: название и счётчик раздельными метками,
+     * чтобы счётчик можно было показать приглушённым (dim-label). */
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    GtkWidget *title_lbl = gtk_label_new(title);
+    gtk_label_set_ellipsize(GTK_LABEL(title_lbl), PANGO_ELLIPSIZE_END);
+    GtkWidget *count_lbl = gtk_label_new("");
+    gtk_widget_add_css_class(count_lbl, "dim-label");
+
+    gtk_box_append(GTK_BOX(box), title_lbl);
+    gtk_box_append(GTK_BOX(box), count_lbl);
+    g_object_set_data(G_OBJECT(box), "denchiku-title-label", title_lbl);
+    g_object_set_data(G_OBJECT(box), "denchiku-count-label", count_lbl);
+
+    adw_header_bar_set_title_widget(ADW_HEADER_BAR(header_bar), box);
+    return box;
+}
+
+void ui_content_header_set_count(GtkWidget *title_widget, const char *title, guint count) {
+    if (!title_widget) return;
+    GtkWidget *title_lbl = g_object_get_data(G_OBJECT(title_widget), "denchiku-title-label");
+    GtkWidget *count_lbl = g_object_get_data(G_OBJECT(title_widget), "denchiku-count-label");
+    if (title_lbl && title) gtk_label_set_text(GTK_LABEL(title_lbl), title);
+    if (count_lbl) {
+        if (count > 0) {
+            char *s = g_strdup_printf("· %u", count);
+            gtk_label_set_text(GTK_LABEL(count_lbl), s);
+            g_free(s);
+        } else {
+            gtk_label_set_text(GTK_LABEL(count_lbl), "");
+        }
+    }
 }
 
 GtkWidget *ui_create_play_shuffle_group(GtkWidget **out_play_btn,

@@ -780,6 +780,10 @@ void main_window_restore_session(GtkWidget *window, GPtrArray *tracks) {
 }
 
 GtkWidget *main_window_new(AdwApplication *app, Player *player) {
+    /* Общие дизайн-токены и утилитарные классы нужны всем разделам — грузим один
+     * раз при создании окна. */
+    ui_theme_init();
+
     WindowState *ws = g_new0(WindowState, 1);
     ws->player = player;
     ws->state = state_load();
@@ -1010,7 +1014,13 @@ adw_breakpoint_add_setter(bp, G_OBJECT(player_bar_get_widget(ws->player_bar)),
                           "mobile", &mobile_val);
 g_value_unset(&mobile_val);
 
-adw_application_window_set_content(win, GTK_WIDGET(ws->bottom_sheet));
+/* Содержимое окна оборачиваем в оверлей: поверх него кладётся слой просмотра
+ * обложки (см. ui_cover_viewer_present). Оверлей не влияет на минимумы — его
+ * верхние слои появляются только во время просмотра. */
+GtkWidget *root_overlay = gtk_overlay_new();
+gtk_overlay_set_child(GTK_OVERLAY(root_overlay), GTK_WIDGET(ws->bottom_sheet));
+ui_set_cover_viewer_host(GTK_OVERLAY(root_overlay));
+adw_application_window_set_content(win, root_overlay);
 
 /* Минимальная высота окна: плеер-шторка не рассчитана на совсем низкие окна.
  * Ширину 360 сохраняем (значение по умолчанию у AdwApplicationWindow). */

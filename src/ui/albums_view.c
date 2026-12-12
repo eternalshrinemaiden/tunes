@@ -66,6 +66,7 @@ struct _AlbumsView {
 
     GtkListBox *active_sublist;
     AdwNavigationPage *root; /* корневой список альбомов */
+    GtkWidget *title_widget; /* титул шапки со счётчиком альбомов */
 };
 
 static void on_subpage_popped(AdwNavigationView *nav, AdwNavigationPage *page, gpointer user_data) {
@@ -154,6 +155,11 @@ static void rebuild_store(AlbumsView *av) {
     }
     g_ptr_array_unref(new_items);
     g_hash_table_destroy(by_key);
+
+    /* Шапка раздела показывает число альбомов. */
+    ui_content_header_set_count(av->title_widget,
+        av->liked_only ? _("Любимые альбомы") : _("Альбомы"),
+        g_list_model_get_n_items(G_LIST_MODEL(av->store)));
 }
 
 static void on_favorites_changed(gpointer user_data) {
@@ -188,12 +194,17 @@ AlbumsView *albums_view_new(Player *player, AdwOverlaySplitView *split_view, gbo
         .get_subtitle      = get_item_artist,
         .get_cover_path    = get_item_cover,
         .get_date          = get_item_date,
-        .make_menu         = make_album_menu
+        .make_menu         = make_album_menu,
+        .empty_icon        = "media-optical-symbolic",
+        .empty_title       = liked_only ? _("Нет любимых альбомов") : _("Нет альбомов"),
+        .empty_description = _("Добавьте музыку в папку «Музыка» или обновите медиатеку."),
     };
 
     av->browser = media_browser_new(av->store, av->controls, &cfg, on_album_activated, av);
 
     GtkWidget *hb = ui_create_content_header(split_view);
+    av->title_widget = ui_content_header_title(hb, liked_only ? _("Любимые альбомы")
+                                                              : _("Альбомы"));
     adw_header_bar_pack_end(ADW_HEADER_BAR(hb), view_controls_get_widget(av->controls));
 
     AdwToolbarView *tv = ADW_TOOLBAR_VIEW(adw_toolbar_view_new());

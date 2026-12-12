@@ -121,7 +121,6 @@ static void ensure_row_css(void) {
 
     GtkCssProvider *css = gtk_css_provider_new();
     gtk_css_provider_load_from_string(css,
-        ".denchiku-playing-icon { color: @accent_color; }"
         ".denchiku-playing-title { color: @accent_color; }"
         ".denchiku-drop-above {"
         "  background-image: linear-gradient(to bottom, @accent_color 3px, transparent 3px);"
@@ -535,8 +534,10 @@ static void attach_row_menu(GtkWidget *box, GtkWidget *suffix, TrackList *tl) {
 }
 
 static GtkWidget *make_playing_icon(GtkWidget *box) {
-    GtkWidget *icon = gtk_image_new_from_icon_name("media-playback-start-symbolic");
-    gtk_widget_add_css_class(icon, "denchiku-playing-icon");
+    /* Вместо статичной иконки — анимированный «эквалайзер»: он заметнее в списке
+     * и однозначно читается как «играет сейчас». Скрыт, пока трек не играет
+     * (анимация идёт только у видимого виджета, см. ui_create_equalizer). */
+    GtkWidget *icon = ui_create_equalizer();
     gtk_widget_set_valign(icon, GTK_ALIGN_CENTER);
     gtk_widget_set_visible(icon, FALSE);
     gtk_box_append(GTK_BOX(box), icon);

@@ -32,6 +32,7 @@ struct _PlayerBar {
     GtkWidget *info_box;      /* BAR: обложка + название/исполнитель */
     GtkWidget *center_box;    /* BAR: перемотка + кнопки */
     GtkWidget *volume_box;    /* громкость */
+    GtkWidget *volume_icon;   /* иконка громкости: меняется по уровню */
 
     GtkWidget *cover_box;
     char *cover_path;
@@ -394,11 +395,25 @@ static void on_repeat_clicked(GtkButton *btn, gpointer user_data) {
     player_set_repeat(pb->player, mode);
 }
 
+/* Иконка громкости по уровню: тишина/тихо/средне/громко — так сразу видно, что
+ * звук выключен или убавлен, не глядя на положение ползунка. */
+static void update_volume_icon(PlayerBar *pb) {
+    if (!pb->volume_icon) return;
+    double v = player_get_volume(pb->player);
+    const char *name;
+    if (v <= 0.001)      name = "audio-volume-muted-symbolic";
+    else if (v < 0.34)   name = "audio-volume-low-symbolic";
+    else if (v < 0.67)   name = "audio-volume-medium-symbolic";
+    else                 name = "audio-volume-high-symbolic";
+    gtk_image_set_from_icon_name(GTK_IMAGE(pb->volume_icon), name);
+}
+
 static void on_volume_changed(GtkRange *range, gpointer user_data) {
     PlayerBar *pb = user_data;
     /* Игнорируем программную синхронизацию ползунка (см. player_bar_refresh). */
     if (pb->updating_controls) return;
     player_set_volume(pb->player, gtk_range_get_value(range));
+    update_volume_icon(pb);
 }
 
 static void commit_seek(PlayerBar *pb) {
@@ -565,6 +580,7 @@ static GtkWidget *build_volume_row(PlayerBar *pb, int scale_width) {
 
     GtkWidget *icon = gtk_image_new_from_icon_name("audio-volume-high-symbolic");
     gtk_widget_set_valign(icon, GTK_ALIGN_CENTER);
+    pb->volume_icon = icon;
 
     pb->volume_scale = GTK_SCALE(gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0.0, 1.0, 0.01));
     gtk_scale_set_draw_value(pb->volume_scale, FALSE);
@@ -575,6 +591,7 @@ static GtkWidget *build_volume_row(PlayerBar *pb, int scale_width) {
 
     gtk_box_append(GTK_BOX(pb->volume_box), icon);
     gtk_box_append(GTK_BOX(pb->volume_box), GTK_WIDGET(pb->volume_scale));
+    update_volume_icon(pb);
     return pb->volume_box;
 }
 
@@ -963,6 +980,7 @@ void player_bar_refresh(PlayerBar *pb) {
         pb->updating_controls = TRUE;
         gtk_range_set_value(GTK_RANGE(pb->volume_scale), player_get_volume(pb->player));
         pb->updating_controls = FALSE;
+        update_volume_icon(pb);
     }
 
     /* Встроенная панель очереди развёрнутого плеера. */

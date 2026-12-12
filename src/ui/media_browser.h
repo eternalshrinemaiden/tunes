@@ -29,6 +29,12 @@ typedef struct {
 
     /* Обрезать обложки по кругу (исполнители). */
     gboolean round_covers;
+
+    /* Пустое состояние (список пуст): иконка/заголовок/описание AdwStatusPage.
+     * icon_title обязательны, description может быть NULL. */
+    const char *empty_icon;
+    const char *empty_title;
+    const char *empty_description;
 } MediaBrowserConfig;
 
 MediaBrowser *media_browser_new(GListStore *store,

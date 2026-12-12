@@ -473,6 +473,49 @@ static GtkWidget *create_fixed_cover_box(const char *cover_path) {
     return aspect;
 }
 
+/* Обложка шапки кликабельна: клик открывает её крупно (общий просмотр в
+ * ui_helpers), а при наведении она чуть увеличивается — подсказка
+ * интерактивности без лишних украшений. */
+static void on_hero_cover_clicked(GtkGestureClick *gesture, int n_press,
+                                  double x, double y, gpointer user_data) {
+    (void)gesture; (void)n_press; (void)x; (void)y;
+    GtkWidget *cover = user_data;
+    const char *path = g_object_get_data(G_OBJECT(cover), "cover-path");
+    if (!path || !*path) return;
+    GtkRoot *root = gtk_widget_get_root(cover);
+    if (!root || !GTK_IS_WINDOW(root)) return;
+    ui_cover_viewer_present(GTK_WINDOW(root), path,
+                            g_object_get_data(G_OBJECT(cover), "cover-title"),
+                            g_object_get_data(G_OBJECT(cover), "cover-subtitle"));
+}
+
+static GtkWidget *create_hero_cover(const char *cover_path,
+                                    const char *title, const char *artist) {
+    GtkWidget *cover = create_fixed_cover_box(cover_path);
+    /* Без обложки кликать нечего — оставляем заглушку как есть. */
+    if (!cover_path || !*cover_path) return cover;
+
+    GtkWidget *wrapper = ui_create_hover_scale(cover);
+    gtk_widget_set_cursor_from_name(wrapper, "pointer");
+    gtk_widget_set_tooltip_text(wrapper, _("Открыть обложку"));
+    /* Обёртка обнимает обложку, а не растягивается на всю колонку шапки. */
+    gtk_widget_set_halign(wrapper, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(wrapper, GTK_ALIGN_CENTER);
+    gtk_widget_set_hexpand(wrapper, FALSE);
+    gtk_widget_set_vexpand(wrapper, FALSE);
+
+    g_object_set_data_full(G_OBJECT(wrapper), "cover-path", g_strdup(cover_path), g_free);
+    if (title && *title)
+        g_object_set_data_full(G_OBJECT(wrapper), "cover-title", g_strdup(title), g_free);
+    if (artist && *artist)
+        g_object_set_data_full(G_OBJECT(wrapper), "cover-subtitle", g_strdup(artist), g_free);
+
+    GtkGesture *click = gtk_gesture_click_new();
+    g_signal_connect(click, "pressed", G_CALLBACK(on_hero_cover_clicked), wrapper);
+    gtk_widget_add_controller(wrapper, GTK_EVENT_CONTROLLER(click));
+    return wrapper;
+}
+
 static void apply_hero_layout(AlbumHeroLayout *hl, gboolean narrow) {
     if (!hl || narrow == hl->is_narrow) return;
     hl->is_narrow = narrow;
@@ -1152,7 +1195,9 @@ AdwNavigationPage *album_detail_page_create(Player *player,
      * элементами meta_box при узком окне. */
     hl->play_btn = actions_row;
     gtk_box_append(GTK_BOX(hl->meta_box), actions_row);
-    hl->cover_box = create_fixed_cover_box(first->cover_path);
+    hl->cover_box = create_hero_cover(first->cover_path,
+                                      track_display_album(first->album),
+                                      first->album_artist);
     gtk_box_append(GTK_BOX(hl->hero_box), hl->meta_box);
     gtk_box_append(GTK_BOX(hl->hero_box), hl->cover_box);
     g_object_set_data_full(G_OBJECT(hl->hero_box), "hero-layout", hl, hero_layout_free);

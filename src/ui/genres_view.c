@@ -161,6 +161,7 @@ struct _GenresView {
     GtkWidget *chips_flow;
     GtkWidget *reset_btn;
     GtkWidget *placeholder;
+    GtkWidget *title_widget; /* титул шапки со счётчиком жанров */
 
     Section albums;
     Section artists;
@@ -755,6 +756,9 @@ static void build_chips(GenresView *gv) {
 
     g_ptr_array_sort(names, cmp_str);
 
+    /* Шапка раздела показывает число доступных жанров. */
+    ui_content_header_set_count(gv->title_widget, _("Жанры"), names->len);
+
     /* Выбранные жанры идут первыми — в порядке выбора, остальные за ними по
      * алфавиту. Так активные чипы не «уезжают» вглубь списка. */
     GPtrArray *ordered = g_ptr_array_new_with_free_func(g_free);
@@ -1156,6 +1160,7 @@ GenresView *genres_view_new(Player *player, AdwOverlaySplitView *split_view) {
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled), list_view);
 
     GtkWidget *hb = ui_create_content_header(split_view);
+    gv->title_widget = ui_content_header_title(hb, _("Жанры"));
 
     AdwToolbarView *tv = ADW_TOOLBAR_VIEW(adw_toolbar_view_new());
     gtk_widget_add_css_class(GTK_WIDGET(tv), "view");

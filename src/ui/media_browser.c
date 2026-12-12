@@ -23,6 +23,9 @@ struct _MediaBrowser {
     GtkColumnViewColumn *col_year;
 
     gboolean syncing_sort;
+
+    GtkWidget *empty_page; /* AdwStatusPage для пустого списка */
+    gulong items_changed_id; /* подписка на состав модели (переключение режима) */
 };
 
 /* Сравнение по заданному полю с тай-брейком по названию (как раньше). */
@@ -378,6 +381,23 @@ static void on_col_activate(GtkColumnView *cv, guint pos, gpointer d) {
     }
 }
 
+/* Показывает пустое состояние, если список пуст, иначе — выбранный режим
+ * (сетка/список). Индекс переключается и по изменению состава модели. */
+static void update_visible_state(MediaBrowser *mb) {
+    if (mb->empty_page && g_list_model_get_n_items(G_LIST_MODEL(mb->store)) == 0) {
+        gtk_stack_set_visible_child_name(mb->stack, "empty");
+        return;
+    }
+    gtk_stack_set_visible_child_name(mb->stack,
+        view_controls_get_mode(mb->controls) == VIEW_MODE_GRID ? "grid" : "list");
+}
+
+static void on_store_items_changed(GListModel *model, guint position, guint removed,
+                                   guint added, gpointer user_data) {
+    (void)model; (void)position; (void)removed; (void)added;
+    update_visible_state(user_data);
+}
+
 MediaBrowser *media_browser_new(GListStore *store,
                                 ViewControls *controls,
                                 const MediaBrowserConfig *config,
@@ -480,17 +500,28 @@ MediaBrowser *media_browser_new(GListStore *store,
     gtk_stack_set_transition_type(mb->stack, GTK_STACK_TRANSITION_TYPE_CROSSFADE);
     gtk_stack_add_named(mb->stack, grid_scroll, "grid");
     gtk_stack_add_named(mb->stack, col_scroll, "list");
+
+    /* Пустое состояние: показывается, когда список пуст (например, пустая
+     * медиатека или «Любимые» без пометок). */
+    if (mb->cfg.empty_title) {
+        AdwStatusPage *empty = ADW_STATUS_PAGE(adw_status_page_new());
+        if (mb->cfg.empty_icon) adw_status_page_set_icon_name(empty, mb->cfg.empty_icon);
+        adw_status_page_set_title(empty, mb->cfg.empty_title);
+        if (mb->cfg.empty_description)
+            adw_status_page_set_description(empty, mb->cfg.empty_description);
+        mb->empty_page = GTK_WIDGET(empty);
+        gtk_stack_add_named(mb->stack, mb->empty_page, "empty");
+    }
+    mb->items_changed_id =
+        g_signal_connect(mb->store, "items-changed", G_CALLBACK(on_store_items_changed), mb);
+    update_visible_state(mb);
     return mb;
 }
 GtkWidget *media_browser_get_widget(MediaBrowser *mb) {
     return GTK_WIDGET(mb->stack);
 }
 void media_browser_refresh(MediaBrowser *mb) {
-    if (view_controls_get_mode(mb->controls) == VIEW_MODE_GRID) {
-        gtk_stack_set_visible_child_name(mb->stack, "grid");
-    } else {
-        gtk_stack_set_visible_child_name(mb->stack, "list");
-    }
+    update_visible_state(mb);
 
     apply_sort(mb);
 
@@ -518,6 +549,8 @@ void media_browser_refresh(MediaBrowser *mb) {
 
 void media_browser_free(MediaBrowser *mb) {
     if (!mb) return;
+    if (mb->store && mb->items_changed_id)
+        g_signal_handler_disconnect(mb->store, mb->items_changed_id);
     if (mb->col_cover) g_object_unref(mb->col_cover);
     if (mb->col_title) g_object_unref(mb->col_title);
     if (mb->col_sub) g_object_unref(mb->col_sub);
