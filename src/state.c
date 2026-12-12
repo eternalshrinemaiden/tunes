@@ -30,9 +30,9 @@ AppState *state_load(void) {
     s->queue_len = 0;
     s->current_uri = NULL;
     s->queue_visible = FALSE;
-    s->view_mode = 0;       /* VIEW_MODE_GRID */
-    s->view_zoom = 1;       /* VIEW_ZOOM_MEDIUM */
-    s->view_sort = 0;       /* VIEW_SORT_TITLE */
+    s->view_mode = 0;       /* MENU_VIEWCONTROLS_MODE_GRID */
+    s->view_zoom = 1;       /* MENU_VIEWCONTROLS_ZOOM_MEDIUM */
+    s->view_sort = 0;       /* MENU_VIEWCONTROLS_SORT_TITLE */
     s->view_sort_desc = FALSE;
 
     char *path = state_filepath();

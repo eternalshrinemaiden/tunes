@@ -258,6 +258,7 @@ Track *scanner_discover_file(GstDiscoverer *discoverer, const char *filepath) {
     if (gst_discoverer_info_get_result(info) == GST_DISCOVERER_OK) {
         const GstTagList *tags = gst_discoverer_info_get_tags(info);
         char *title = NULL, *artist = NULL, *album = NULL, *album_artist = NULL, *genre = NULL;
+        char *label = NULL;
         guint track_number = 0;
         guint disc_number = 0;
 
@@ -276,6 +277,11 @@ Track *scanner_discover_file(GstDiscoverer *discoverer, const char *filepath) {
         if (!tags || !gst_tag_list_get_string(tags, GST_TAG_GENRE, &genre))
             genre = g_strdup(_("Без жанра"));
 
+        /* Лейбл (издатель): GStreamer отдаёт его тегом организации (ID3 TPUB,
+         * Vorbis ORGANIZATION). Пустой тег оставляем NULL — на странице альбома
+         * строка лейбла тогда не показывается. */
+        if (tags) gst_tag_list_get_string(tags, GST_TAG_ORGANIZATION, &label);
+
         if (tags) {
             gst_tag_list_get_uint(tags, GST_TAG_TRACK_NUMBER, &track_number);
             gst_tag_list_get_uint(tags, GST_TAG_ALBUM_VOLUME_NUMBER, &disc_number);
@@ -291,7 +297,7 @@ Track *scanner_discover_file(GstDiscoverer *discoverer, const char *filepath) {
         if (dur_ns != GST_CLOCK_TIME_NONE) duration = (guint)(dur_ns / GST_SECOND);
 
         result = track_new(uri, title, artist, album, album_artist,
-                           genre, track_number, disc_number, NULL,
+                           genre, label, track_number, disc_number, NULL,
                            date, cover_path, duration);
 
         /* Паспорт файла — для инкрементального сравнения при следующем скане. */
@@ -307,6 +313,7 @@ Track *scanner_discover_file(GstDiscoverer *discoverer, const char *filepath) {
         g_free(album);
         g_free(album_artist);
         g_free(genre);
+        g_free(label);
         g_free(date);
         g_free(cover_path);
     }
@@ -316,11 +323,13 @@ Track *scanner_discover_file(GstDiscoverer *discoverer, const char *filepath) {
     return result;
 }
 
-/* Дозаполняет номера/подпись диска из FLAC-блока VORBIS_COMMENT. Читается только
- * для файлов, где это действительно нужно (GStreamer не дал номер трека —
- * типичный случай у Bandcamp с тегом вида «2/»; либо альбом многодисковый и нужен
- * DISCNUMBER/DISCSUBTITLE), чтобы не открывать каждый FLAC лишний раз. */
-static void refine_disc_metadata(Track *t, const char *filepath) {
+/* Дозаполняет метаданные, которые GStreamer не отдаёт или отдаёт не полностью,
+ * из FLAC-блока VORBIS_COMMENT: номера/подпись диска (GStreamer отбрасывает
+ * TRACKNUMBER/DISCNUMBER вида «2/») и лейбл (распространённый тег LABEL, который
+ * GStreamer не мапит в организацию; ORGANIZATION он читает сам). Читается только
+ * для файлов, где это действительно нужно, чтобы не открывать каждый FLAC лишний
+ * раз. */
+static void refine_extended_metadata(Track *t, const char *filepath) {
     gsize vlen = 0;
     guchar *vorbis = read_flac_vorbis_comment(filepath, &vlen);
     if (!vorbis) return;
@@ -337,6 +346,11 @@ static void refine_disc_metadata(Track *t, const char *filepath) {
         char *sub = vorbis_field_value(vorbis, vlen, "DISCSUBTITLE");
         if (!sub) sub = vorbis_field_value(vorbis, vlen, "DISCTITLE");
         t->disc_subtitle = sub;
+    }
+    if (!t->label) {
+        char *lab = vorbis_field_value(vorbis, vlen, "LABEL");
+        if (!lab) lab = vorbis_field_value(vorbis, vlen, "PUBLISHER");
+        t->label = lab;
     }
     g_free(vorbis);
 }
@@ -463,8 +477,9 @@ static void scan_thread_func(GTask *task, gpointer source_object, gpointer task_
     /* Второй проход: дочитываем FLAC-блоки VORBIS_COMMENT только там, где это
      * нужно. Сначала определяем многодисковые альбомы (max номер диска > 1),
      * затем для их треков и для треков без номера (Bandcamp «2/») вытаскиваем
-     * DISCNUMBER/DISCSUBTITLE. Так на однодисковых альбомах без проблемных тегов
-     * лишнего открытия каждого FLAC не происходит. */
+     * DISCNUMBER/DISCSUBTITLE; отдельно — для треков без лейбла, чтобы поймать
+     * распространённый тег LABEL. Так на файлах без проблемных тегов лишнего
+     * открытия каждого FLAC не происходит. */
     GHashTable *album_max_disc = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     for (guint i = 0; i < files->len; i++) {
         Track *t = results[i];
@@ -487,15 +502,26 @@ static void scan_thread_func(GTask *task, gpointer source_object, gpointer task_
                                     t->album ? t->album : "");
         guint max_disc = GPOINTER_TO_UINT(g_hash_table_lookup(album_max_disc, key));
         g_free(key);
-        if (t->track_number == 0 || max_disc > 1) {
-            refine_disc_metadata(t, g_ptr_array_index(files, i));
+        if (t->track_number == 0 || max_disc > 1 || !t->label) {
+            refine_extended_metadata(t, g_ptr_array_index(files, i));
         }
     }
     g_hash_table_destroy(album_max_disc);
 
     GPtrArray *tracks = g_ptr_array_new_with_free_func((GDestroyNotify)track_unref);
+    gint64 now = g_get_real_time() / G_USEC_PER_SEC;
     for (guint i = 0; i < files->len; i++) {
         if (results[i]) {
+            /* Дата добавления в медиатеку: у уже известного файла сохраняем
+             * прежнее значение (пересканирование и правки тегов её не сбивают),
+             * у нового — фиксируем текущий момент. */
+            Track *prev = cache_lookup_track(results[i]->uri);
+            if (prev) {
+                if (prev->added != 0) results[i]->added = prev->added;
+                track_unref(prev);
+            }
+            if (results[i]->added == 0) results[i]->added = now;
+
             cache_put_track(results[i]);
             g_ptr_array_add(tracks, results[i]);
         }

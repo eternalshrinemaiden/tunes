@@ -5,12 +5,12 @@
 
 struct _MediaBrowser {
     GListStore *store;
-    ViewControls *controls;
+    MenuViewcontrols *controls;
     MediaBrowserConfig cfg;
     MediaItemActivatedFn on_activate;
     gpointer user_data;
 
-    ViewZoom last_zoom;
+    MenuViewcontrolsZoom last_zoom;
 
     GtkSortListModel *sort_model;
 
@@ -29,15 +29,15 @@ struct _MediaBrowser {
 };
 
 /* Сравнение по заданному полю с тай-брейком по названию (как раньше). */
-static int compare_by_field(MediaBrowser *mb, ViewSortField field,
+static int compare_by_field(MediaBrowser *mb, MenuViewcontrolsSortField field,
                             GObject *i1, GObject *i2) {
     int res = 0;
 
-    if (field == VIEW_SORT_ARTIST && mb->cfg.get_subtitle) {
+    if (field == MENU_VIEWCONTROLS_SORT_ARTIST && mb->cfg.get_subtitle) {
         const char *s1 = mb->cfg.get_subtitle(i1);
         const char *s2 = mb->cfg.get_subtitle(i2);
         res = g_utf8_collate(s1 ? s1 : "", s2 ? s2 : "");
-    } else if (field == VIEW_SORT_YEAR && mb->cfg.get_date) {
+    } else if (field == MENU_VIEWCONTROLS_SORT_YEAR && mb->cfg.get_date) {
         res = track_date_compare(mb->cfg.get_date(i1), mb->cfg.get_date(i2));
     }
 
@@ -51,13 +51,13 @@ static int compare_by_field(MediaBrowser *mb, ViewSortField field,
 }
 
 static int cmp_title(gconstpointer a, gconstpointer b, gpointer user_data) {
-    return compare_by_field(user_data, VIEW_SORT_TITLE, (GObject *)a, (GObject *)b);
+    return compare_by_field(user_data, MENU_VIEWCONTROLS_SORT_TITLE, (GObject *)a, (GObject *)b);
 }
 static int cmp_subtitle(gconstpointer a, gconstpointer b, gpointer user_data) {
-    return compare_by_field(user_data, VIEW_SORT_ARTIST, (GObject *)a, (GObject *)b);
+    return compare_by_field(user_data, MENU_VIEWCONTROLS_SORT_ARTIST, (GObject *)a, (GObject *)b);
 }
 static int cmp_year(gconstpointer a, gconstpointer b, gpointer user_data) {
-    return compare_by_field(user_data, VIEW_SORT_YEAR, (GObject *)a, (GObject *)b);
+    return compare_by_field(user_data, MENU_VIEWCONTROLS_SORT_YEAR, (GObject *)a, (GObject *)b);
 }
 
 /* Клик по шапке столбца меняет сортировку таблицы — переносим это в панель
@@ -72,21 +72,21 @@ static void on_column_sorter_changed(GtkSorter *sorter, GtkSorterChange change,
     GtkColumnViewColumn *col = gtk_column_view_sorter_get_primary_sort_column(cvs);
     GtkSortType order = gtk_column_view_sorter_get_primary_sort_order(cvs);
 
-    ViewSortField field = VIEW_SORT_TITLE;
-    if (col == mb->col_sub) field = VIEW_SORT_ARTIST;
-    else if (col == mb->col_year) field = VIEW_SORT_YEAR;
+    MenuViewcontrolsSortField field = MENU_VIEWCONTROLS_SORT_TITLE;
+    if (col == mb->col_sub) field = MENU_VIEWCONTROLS_SORT_ARTIST;
+    else if (col == mb->col_year) field = MENU_VIEWCONTROLS_SORT_YEAR;
 
-    view_controls_set_sort(mb->controls, field, order == GTK_SORT_DESCENDING);
+    menu_viewcontrols_set_sort(mb->controls, field, order == GTK_SORT_DESCENDING);
 }
 
 /* Применяем состояние панели управления к сортировке таблицы. */
 static void apply_sort(MediaBrowser *mb) {
-    ViewSortField field = view_controls_get_sort_field(mb->controls);
+    MenuViewcontrolsSortField field = menu_viewcontrols_get_sort_field(mb->controls);
     GtkColumnViewColumn *col = mb->col_title;
-    if (field == VIEW_SORT_ARTIST && mb->col_sub) col = mb->col_sub;
-    else if (field == VIEW_SORT_YEAR && mb->col_year) col = mb->col_year;
+    if (field == MENU_VIEWCONTROLS_SORT_ARTIST && mb->col_sub) col = mb->col_sub;
+    else if (field == MENU_VIEWCONTROLS_SORT_YEAR && mb->col_year) col = mb->col_year;
 
-    GtkSortType order = view_controls_get_sort_descending(mb->controls)
+    GtkSortType order = menu_viewcontrols_get_sort_descending(mb->controls)
                             ? GTK_SORT_DESCENDING : GTK_SORT_ASCENDING;
 
     /* Ничего не делаем, если сортировка уже такая (в т.ч. после клика по
@@ -133,7 +133,7 @@ static void create_card_menu_popup(GtkMenuButton *button, gpointer user_data) {
     gtk_menu_button_set_popover(button, popover);
     /* Меню строится заново при каждом открытии: состояние «любимых» могло
      * измениться. */
-    track_menu_detach_on_close(popover, GTK_WIDGET(button));
+    menu_track_detach_on_close(popover, GTK_WIDGET(button));
 }
 
 static void popup_card_menu(GtkWidget *card, double x, double y) {
@@ -261,7 +261,7 @@ static void on_grid_bind(GtkListItemFactory *f, GtkListItem *li, gpointer d) {
     /* Текущий элемент карточки: по нему контекстное меню строит действия. */
     g_object_set_data(G_OBJECT(box), "media-item", item);
 
-    int cover_size = view_controls_get_grid_cover_size(mb->controls);
+    int cover_size = menu_viewcontrols_get_grid_cover_size(mb->controls);
     int max_chars = cover_size / 8;
     gtk_widget_set_size_request(box, cover_size + 12, -1);
 
@@ -319,7 +319,7 @@ static void on_col_cover_bind(GtkListItemFactory *f, GtkListItem *li, gpointer d
     GtkWidget *slot = card_of_cell(gtk_list_item_get_child(li));
     g_object_set_data(G_OBJECT(slot), "media-item", item);
 
-    int size = view_controls_get_list_cover_size(mb->controls);
+    int size = menu_viewcontrols_get_list_cover_size(mb->controls);
     const char *cov = mb->cfg.get_cover_path ? mb->cfg.get_cover_path(item) : NULL;
     GtkWidget *old = gtk_widget_get_first_child(slot);
     if (old) { ui_detach_cover(old); gtk_box_remove(GTK_BOX(slot), old); }
@@ -389,7 +389,7 @@ static void update_visible_state(MediaBrowser *mb) {
         return;
     }
     gtk_stack_set_visible_child_name(mb->stack,
-        view_controls_get_mode(mb->controls) == VIEW_MODE_GRID ? "grid" : "list");
+        menu_viewcontrols_get_mode(mb->controls) == MENU_VIEWCONTROLS_MODE_GRID ? "grid" : "list");
 }
 
 static void on_store_items_changed(GListModel *model, guint position, guint removed,
@@ -399,7 +399,7 @@ static void on_store_items_changed(GListModel *model, guint position, guint remo
 }
 
 MediaBrowser *media_browser_new(GListStore *store,
-                                ViewControls *controls,
+                                MenuViewcontrols *controls,
                                 const MediaBrowserConfig *config,
                                 MediaItemActivatedFn on_activate,
                                 gpointer user_data) {
@@ -525,11 +525,11 @@ void media_browser_refresh(MediaBrowser *mb) {
 
     apply_sort(mb);
 
-    ViewZoom current_zoom = view_controls_get_zoom(mb->controls);
+    MenuViewcontrolsZoom current_zoom = menu_viewcontrols_get_zoom(mb->controls);
     if (current_zoom != mb->last_zoom) {
         mb->last_zoom = current_zoom;
 
-        int list_cov = view_controls_get_list_cover_size(mb->controls);
+        int list_cov = menu_viewcontrols_get_list_cover_size(mb->controls);
         gtk_column_view_column_set_fixed_width(mb->col_cover, list_cov + 16);
 
         GtkListItemFactory *gf = gtk_signal_list_item_factory_new();

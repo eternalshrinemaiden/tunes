@@ -13,6 +13,8 @@ typedef struct {
     char *album;
     char *album_artist;
     char *genre;
+    /* Лейбл (издатель) — тег организации/издателя; NULL, если тега нет. */
+    char *label;
     guint track_number;
     guint disc_number;
     char *disc_subtitle;
@@ -27,12 +29,17 @@ typedef struct {
      * перечитывать теги только у новых или изменённых файлов. */
     gint64  mtime;  /* время последней модификации, секунды эпохи (0 — неизвестно) */
     guint64 size;   /* размер файла в байтах */
+    /* Время добавления трека в медиатеку, секунды эпохи (0 — неизвестно).
+     * Фиксируется при первом появлении файла и сохраняется при пересканировании и
+     * правках тегов; используется сортировкой «Недавно добавленные». */
+    gint64  added;
 } Track;
 
 Track *track_new(const char *uri, const char *title, const char *artist,
                  const char *album, const char *album_artist, const char *genre,
-                 guint track_number, guint disc_number, const char *disc_subtitle,
-                 const char *date, const char *cover_path, guint duration);
+                 const char *label, guint track_number, guint disc_number,
+                 const char *disc_subtitle, const char *date,
+                 const char *cover_path, guint duration);
 /* Новая независимая копия трека (счётчик ссылок = 1). Нужна редко: обычно
  * достаточно track_ref() на существующий объект. */
 Track *track_copy(const Track *track);
@@ -47,6 +54,11 @@ void   track_unref(Track *track);
  * Возвращает NULL-терминированный массив строк, который нужно освобождать
  * через g_strfreev(), либо NULL, если тег пуст. */
 char **track_split_artists(const char *artist_tag);
+
+/* TRUE, если тег исполнителя (artist или album_artist) с учётом разбиения
+ * содержит ровно исполнителя artist. Общий помощник для группировки по
+ * исполнителям (раздел «Исполнители», страница исполнителя, дискография). */
+gboolean track_tag_has_artist(const char *tag, const char *artist);
 
 /* То же для жанров: разбивает тег жанра по разделителям (запятая, точка с
  * запятой, слэш). Возвращает NULL-терминированный массив строк

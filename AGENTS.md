@@ -36,7 +36,7 @@ meson compile -C build     # сборка
 - **Новый .c-файл обязательно добавить в `sources` в `meson.build`**, иначе он не
   попадёт в сборку. Include-пути уже включают `src` и `src/ui`.
 - Заголовки используют `#pragma once` (не `#ifndef`-гарды).
-- Публичные функции — с префиксом модуля (`track_`, `player_`, `library_view_`,
+- Публичные функции — с префиксом модуля (`track_`, `player_`, `view_library_`,
   `ui_`, `media_browser_` и т.д.).
 - GObject используется только для виджетов; собственные типы — обычные `struct`
   с `typedef struct _Foo Foo` в заголовке и определением `struct _Foo` в .c.
@@ -72,16 +72,25 @@ meson.build описание сборки
 - `settings.[ch]` — настройки tag-splitting, глобальный синглтон.
 
 Интерфейс (`src/ui/`):
+- Вкладки-разделы контента именуются `tab_<раздел>.c` (`tab_albums`, `tab_artists`,
+  `tab_genres`, `tab_tracks`, `tab_search`, `tab_playlist`, `tab_releases`): каждая
+  владеет своим `AdwNavigationView` и открывает страницы альбома/исполнителя внутри
+  себя, не переключая вкладку.
 - `window.c` — `WindowState` (владеется через `g_object_get_data(window,
-  "window-state")`), верхний layout, действия, горячие клавиши, сессия.
-- `library_view.c` — агрегирует 4 раздела: альбомы, исполнители, жанры, треки.
+  "window-state")`), верхний layout, действия, горячие клавиши, сессия, боковая
+  панель и `content_stack`.
+- `view_library.c` — агрегирует вкладки-разделы медиатеки (включая «Недавно
+  добавленные» и «Новые релизы») и раскладывает их в `content_stack`.
 - `media_browser.[ch]` — переиспользуемый виджет сетка/список для модели.
-- `view_controls.[ch]` — режим, зум, сортировка; enum'ы `ViewMode`/`ViewZoom`/
-  `ViewSortField`.
-- `track_menu.[ch]` — контекстное меню трека; поведение зависит от `TrackContext`
+- `menu_viewcontrols.[ch]` — режим, зум, сортировка; enum'ы `MenuViewcontrolsMode`/`MenuViewcontrolsZoom`/
+  `MenuViewcontrolsSortField`.
+- `menu_track.[ch]` — контекстное меню трека; поведение зависит от `MenuTrackContext`
   (вкладка, страница альбома, очередь, плеер-бар...).
-- `player_bar.c` — плеер-бар и полноэкранный плеер в `AdwBottomSheet`; адаптивность.
-- `queue_view.c` — панель очереди с перетаскиванием (`GtkDropTarget` на `GtkListBox`).
+- `view_album_details.[ch]`, `view_artist_details.[ch]`, `view_discography.[ch]` —
+  страницы и виджеты, общие для нескольких вкладок (не привязаны к одной вкладке,
+  поэтому без префикса `tab_`).
+- `bar_player.c` — плеер-бар и полноэкранный плеер в `AdwBottomSheet`; адаптивность.
+- `view_queue.c` — панель очереди с перетаскиванием (`GtkDropTarget` на `GtkListBox`).
 
 ## Хранилища данных
 
@@ -99,12 +108,12 @@ meson.build описание сборки
   минимальной ширины есть `ui_create_min_width_bin()`/`ui_measure_min_width()`.
 - **Брейкпоинт** `AdwBreakpoint` `max-width: 800sp` в `window.c`: сворачивает
   сайдбар, очередь и включает открытие шторки. Порог совпадает с широкой
-  раскладкой плеер-бара (`PLAYER_BAR_WIDE_MIN_WIDTH` = 800), поэтому сайдбар
+  раскладкой плеер-бара (`BAR_PLAYER_WIDE_MIN_WIDTH` = 800), поэтому сайдбар
   сворачивается ровно тогда же, когда бар уходит в компактный вид. Порог в `sp` —
   сохранять синхронность при масштабировании. Второй брейкпоинт заводить нельзя:
   libadwaita применяет сеттеры только текущего (последнего подходящего)
   брейкпоинта. Поэтому плеер-бар дополнительно уходит в компактный вид по своей
-  фактической ширине (см. `PLAYER_BAR_WIDE_MIN_WIDTH` в `player_bar.c`) — широкий
+  фактической ширине (см. `BAR_PLAYER_WIDE_MIN_WIDTH` в `bar_player.c`) — широкий
   бар из трёх колонок требует ~800px.
 - Минимальный размер окна задан `gtk_widget_set_size_request` = 360×400
   (оба размера указывать явно, `-1` сбрасывает штатный минимум).

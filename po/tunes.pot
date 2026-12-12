@@ -194,6 +194,11 @@ msgstr ""
 msgid "Другие альбомы · %s"
 msgstr ""
 
+#: src/ui/album_detail_page.c:920
+#, c-format
+msgid "Издатель: %s"
+msgstr ""
+
 #: src/ui/album_detail_page.c:1107 src/ui/artist_detail_page.c:1250
 #: src/ui/search_view.c:835 src/ui/track_menu.c:330 src/ui/ui_helpers.c:244
 msgid "Воспроизвести"

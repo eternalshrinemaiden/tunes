@@ -1,6 +1,6 @@
 #pragma once
 #include "player.h"
-#include "track_menu.h"
+#include "menu_track.h"
 #include <adwaita.h>
 
 /* Обёртка вокруг одного дочернего виджета, которая не задаёт минимальную ширину
@@ -22,9 +22,14 @@ GtkWidget *ui_create_fixed_size_bin(GtkWidget *child, int size);
 void       ui_theme_init(void);
 
 /* Анимированный индикатор воспроизведения («эквалайзер»): три столбика,
- * колеблющиеся по синусоиде. Анимация идёт только пока виджет виден (map/unmap),
- * цвет берётся из CSS-класса .tunes-equalizer (@accent_color). */
+ * колеблющиеся по синусоиде. Анимация идёт только пока виджет виден (map/unmap)
+ * и только пока трек играет (см. ui_set_playing_state), цвет берётся из
+ * CSS-класса .tunes-equalizer (@accent_color). */
 GtkWidget *ui_create_equalizer(void);
+
+/* Обновляет глобальное состояние воспроизведения: при FALSE эквалайзеры
+ * замирают (трек на паузе). Вызывается из обработчика изменений плеера. */
+void       ui_set_playing_state(gboolean playing);
 
 /* Обёртка над ребёнком, плавно увеличивающая его при наведении курсора (масштаб
  * рисуется только в snapshot, раскладка не меняется). Для интерактивной обложки. */
@@ -142,6 +147,17 @@ void       ui_album_index_invalidate(void);
 void       ui_highlight_playing_in_list(GtkListBox *list, const char *playing_uri);
 
 /* Обновляет подсветку в списках, зарегистрированных на странице под ключом
- * "playing-listboxes" (GPtrArray<GtkListBox*>). Используется разделами, которые
+ * "playing-listboxes" (GPtrArray<GtkListBox*>), и вызывает зарегистрированный
+ * обработчик ui_set_playing_refresh(). Используется разделами, которые
  * открывают страницы альбома/исполнителя внутри своего стека навигации. */
 void       ui_highlight_playing_on_page(GtkWidget *page, const char *playing_uri);
+
+/* Колбэк обновления подсветки для страницы, у которой нет GtkListBox-списков
+ * (например, виртуализированная дискография). data — заимствованный указатель,
+ * живёт вместе со страницей. */
+typedef void (*UiPlayingRefreshFn)(gpointer data, const char *playing_uri);
+
+/* Регистрирует на странице колбэк подсветки играющего трека, вызываемый из
+ * ui_highlight_playing_on_page(). Заменяет "playing-listboxes" для списков, не
+ * являющихся GtkListBox. */
+void       ui_set_playing_refresh(GtkWidget *page, UiPlayingRefreshFn fn, gpointer data);

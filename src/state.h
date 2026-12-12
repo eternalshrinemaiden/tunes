@@ -23,9 +23,9 @@ typedef struct {
     gboolean queue_visible;
 
     /* Вид браузера */
-    int      view_mode;      /* ViewMode */
-    int      view_zoom;      /* ViewZoom */
-    int      view_sort;      /* ViewSortField */
+    int      view_mode;      /* MenuViewcontrolsMode */
+    int      view_zoom;      /* MenuViewcontrolsZoom */
+    int      view_sort;      /* MenuViewcontrolsSortField */
     gboolean view_sort_desc;
 } AppState;
 

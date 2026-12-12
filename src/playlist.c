@@ -229,7 +229,7 @@ static Track *track_from_uri(const char *uri) {
     char *fs = g_filename_from_uri(uri, NULL, NULL);
     char *base = fs ? g_path_get_basename(fs) : g_strdup(uri);
     Track *t = track_new(uri, base, _("Неизвестный исполнитель"), TRACK_UNKNOWN_ALBUM,
-                         NULL, _("Без жанра"), 0, 0, NULL, NULL, NULL, 0);
+                         NULL, _("Без жанра"), NULL, 0, 0, NULL, NULL, NULL, 0);
     g_free(base);
     g_free(fs);
     return t;

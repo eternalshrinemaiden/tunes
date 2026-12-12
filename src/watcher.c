@@ -292,6 +292,14 @@ static void process_file(Watcher *w, const char *uri) {
     Track *track = discoverer ? scanner_discover_file(discoverer, path) : NULL;
     g_free(path);
     if (track) {
+        /* Дата добавления: у уже известного файла сохраняем прежнюю, у нового —
+         * фиксируем момент появления (как при полном сканировании). */
+        Track *prev = cache_lookup_track(track->uri);
+        if (prev) {
+            if (prev->added != 0) track->added = prev->added;
+            track_unref(prev);
+        }
+        if (track->added == 0) track->added = g_get_real_time() / G_USEC_PER_SEC;
         cache_put_track(track);
         track_unref(track);
         watcher_queue_deliver(w);

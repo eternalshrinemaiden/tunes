@@ -1,34 +1,34 @@
 #include "config.h"
 
 #include "window.h"
-#include "album_detail_page.h"
-#include "library_view.h"
-#include "player_bar.h"
-#include "playlists_view.h"
-#include "queue_view.h"
+#include "view_album_details.h"
+#include "view_library.h"
+#include "bar_player.h"
+#include "tab_playlist.h"
+#include "view_queue.h"
 #include "scanner.h"
-#include "search_view.h"
+#include "tab_search.h"
 #include "settings.h"
-#include "settings_dialog.h"
+#include "dialog_settings.h"
 #include "state.h"
 #include "stats.h"
 #include "tag_editor.h"
 #include "track.h"
-#include "track_info_dialog.h"
-#include "track_menu.h"
+#include "dialog_trackinfo.h"
+#include "menu_track.h"
 #include "ui_helpers.h"
-#include "view_controls.h"
+#include "menu_viewcontrols.h"
 #include "watcher.h"
 
 #include <glib/gi18n.h>
 
 typedef struct {
-    LibraryView *library_view;
-    PlaylistsView *playlists_view;
-    SearchView *search_view;
-    QueueView *queue_view;
-    PlayerBar *player_bar;
-    PlayerBar *full_player;
+    ViewLibrary *view_library;
+    TabPlaylist *tab_playlist;
+    TabSearch *tab_search;
+    ViewQueue *view_queue;
+    BarPlayer *bar_player;
+    BarPlayer *full_player;
 
     AdwBottomSheet *bottom_sheet;
     AdwOverlaySplitView *split_view;
@@ -57,12 +57,12 @@ typedef struct {
 } WindowState;
 
 static void window_state_free(WindowState *ws) {
-    library_view_free(ws->library_view);
-    playlists_view_free(ws->playlists_view);
-    search_view_free(ws->search_view);
-    queue_view_free(ws->queue_view);
-    player_bar_free(ws->player_bar);
-    player_bar_free(ws->full_player);
+    view_library_free(ws->view_library);
+    tab_playlist_free(ws->tab_playlist);
+    tab_search_free(ws->tab_search);
+    view_queue_free(ws->view_queue);
+    bar_player_free(ws->bar_player);
+    bar_player_free(ws->full_player);
     if (ws->watcher) watcher_free(ws->watcher);
     if (ws->current_tracks) g_ptr_array_unref(ws->current_tracks);
     g_free(ws->last_playing_uri);
@@ -84,6 +84,7 @@ static gboolean track_equals(const Track *a, const Track *b) {
            g_strcmp0(a->album, b->album) == 0 &&
            g_strcmp0(a->album_artist, b->album_artist) == 0 &&
            g_strcmp0(a->genre, b->genre) == 0 &&
+           a->added == b->added &&
            g_strcmp0(a->cover_path, b->cover_path) == 0;
 }
 
@@ -105,8 +106,10 @@ static gboolean tracks_equal(GPtrArray *a, GPtrArray *b) {
 
 static void on_player_updated(Player *player, gpointer user_data) {
     WindowState *ws = user_data;
-    player_bar_refresh(ws->player_bar);
-    player_bar_refresh(ws->full_player);
+    /* Эквалайзеры в списках анимируются только во время воспроизведения. */
+    ui_set_playing_state(player_is_playing(player));
+    bar_player_refresh(ws->bar_player);
+    bar_player_refresh(ws->full_player);
     if (!player_get_current_track(player)) {
         adw_bottom_sheet_set_open(ws->bottom_sheet, FALSE);
     }
@@ -122,9 +125,9 @@ static void on_player_updated(Player *player, gpointer user_data) {
     guint version = player_get_queue_version(player);
     if (version != ws->queue_version) {
         ws->queue_version = version;
-        queue_view_refresh(ws->queue_view);
+        view_queue_refresh(ws->view_queue);
     } else {
-        queue_view_update_playing(ws->queue_view);
+        view_queue_update_playing(ws->view_queue);
     }
 
     /* Подсветку играющего трека в списках медиатеки трогаем только когда трек
@@ -134,9 +137,9 @@ static void on_player_updated(Player *player, gpointer user_data) {
     if (g_strcmp0(uri, ws->last_playing_uri) != 0) {
         g_free(ws->last_playing_uri);
         ws->last_playing_uri = g_strdup(uri);
-        library_view_refresh_playing(ws->library_view);
-        playlists_view_refresh_playing(ws->playlists_view, uri);
-        search_view_refresh_playing(ws->search_view, uri);
+        view_library_refresh_playing(ws->view_library);
+        tab_playlist_refresh_playing(ws->tab_playlist, uri);
+        tab_search_refresh_playing(ws->tab_search, uri);
     }
 }
 
@@ -151,11 +154,11 @@ void main_window_set_tracks(GtkWidget *window, GPtrArray *tracks) {
     /* Медиатека сменилась: индекс «альбом→треки», кэш страниц альбомов и кэш
      * доминирующего цвета теперь указывают на устаревшие данные — сбрасываем. */
     ui_album_index_invalidate();
-    album_detail_page_cache_clear();
+    view_album_details_cache_clear();
     ui_dominant_color_cache_clear();
-    library_view_set_tracks(ws->library_view, tracks);
-    playlists_view_set_tracks(ws->playlists_view, tracks);
-    search_view_set_tracks(ws->search_view, tracks);
+    view_library_set_tracks(ws->view_library, tracks);
+    tab_playlist_set_tracks(ws->tab_playlist, tracks);
+    tab_search_set_tracks(ws->tab_search, tracks);
 }
 
 void main_window_set_scanning(GtkWidget *window, gboolean scanning) {
@@ -190,7 +193,7 @@ static void window_sync_watcher(WindowState *ws) {
 static void on_track_show_info(Track *track, gpointer user_data) {
     WindowState *ws = user_data;
     if (!track) return;
-    track_info_dialog_present(GTK_WINDOW(ws->window), track);
+    dialog_trackinfo_present(GTK_WINDOW(ws->window), track);
 }
 
 /* Кнопка-карандаш в шапке альбома: открывает все треки альбома во внешнем
@@ -279,7 +282,7 @@ static void on_refresh_action(GSimpleAction *action, GVariant *param, gpointer u
     WindowState *ws = g_object_get_data(G_OBJECT(win), "window-state");
     if (!ws) return;
     /* Заодно перечитываем плейлисты: пользователь мог добавить файлы в папку. */
-    if (ws->playlists_view) playlists_view_reload(ws->playlists_view, NULL);
+    if (ws->tab_playlist) tab_playlist_reload(ws->tab_playlist, NULL);
     window_request_scan(ws);
 }
 
@@ -350,14 +353,14 @@ static void on_shortcuts_action(GSimpleAction *action, GVariant *param, gpointer
     g_object_unref(builder);
 }
 
-static void on_settings_changed(SettingsCategory category, gpointer user_data) {
+static void on_settings_changed(DialogSettingsCategory category, gpointer user_data) {
     WindowState *ws = user_data;
     /* Изменение списка папок требует полного пересмотра медиатеки: переводим
      * слежение на новый набор папок, перечитываем плейлисты (их поиск тоже
      * идёт по папкам медиатеки) и запускаем пересканирование. */
-    if (category == SETTINGS_CATEGORY_FOLDERS) {
+    if (category == DIALOG_SETTINGS_CATEGORY_FOLDERS) {
         window_sync_watcher(ws);
-        if (ws->playlists_view) playlists_view_reload(ws->playlists_view, NULL);
+        if (ws->tab_playlist) tab_playlist_reload(ws->tab_playlist, NULL);
         window_request_scan(ws);
         return;
     }
@@ -366,13 +369,13 @@ static void on_settings_changed(SettingsCategory category, gpointer user_data) {
     if (!ws->current_tracks) return;
     /* Страницы альбомов держат ссылки на исполнителей и жанровые чипы, которые
      * зависят от разбиения, — кэш страниц после смены настроек сбрасываем. */
-    album_detail_page_cache_clear();
-    if (category == SETTINGS_CATEGORY_ARTISTS)
-        library_view_regroup_artists(ws->library_view, ws->current_tracks);
+    view_album_details_cache_clear();
+    if (category == DIALOG_SETTINGS_CATEGORY_ARTISTS)
+        view_library_regroup_artists(ws->view_library, ws->current_tracks);
     else
-        library_view_regroup_genres(ws->library_view, ws->current_tracks);
+        view_library_regroup_genres(ws->view_library, ws->current_tracks);
     /* Группировка исполнителей/жанров в результатах поиска зависит от настроек. */
-    search_view_refresh(ws->search_view);
+    tab_search_refresh(ws->tab_search);
 }
 
 static void on_settings_action(GSimpleAction *action, GVariant *param, gpointer user_data) {
@@ -380,7 +383,7 @@ static void on_settings_action(GSimpleAction *action, GVariant *param, gpointer 
     (void)param;
     GtkWidget *win = GTK_WIDGET(user_data);
     WindowState *ws = g_object_get_data(G_OBJECT(win), "window-state");
-    settings_dialog_present(GTK_WINDOW(win), on_settings_changed, ws);
+    dialog_settings_present(GTK_WINDOW(win), on_settings_changed, ws);
 }
 
 static void on_about_action(GSimpleAction *action, GVariant *param, gpointer user_data) {
@@ -439,7 +442,7 @@ static void window_open_search(WindowState *ws) {
         if (adw_overlay_split_view_get_collapsed(ws->split_view))
             adw_overlay_split_view_set_show_sidebar(ws->split_view, FALSE);
     }
-    search_view_activate(ws->search_view, NULL);
+    tab_search_activate(ws->tab_search, NULL);
 }
 
 static void on_search_button_clicked(GtkButton *btn, gpointer user_data) {
@@ -485,7 +488,7 @@ static void on_search_open_genre(const char *genre, gpointer user_data) {
     if (!genre || !*genre) return;
     select_sidebar_page(ws, "genres");
     gtk_stack_set_visible_child_name(ws->content_stack, "genres");
-    library_view_select_genre(ws->library_view, genre);
+    view_library_select_genre(ws->view_library, genre);
 }
 
 static void on_sidebar_row_selected(GtkListBox *box, GtkListBoxRow *row, gpointer user_data) {
@@ -501,7 +504,7 @@ static void on_sidebar_row_selected(GtkListBox *box, GtkListBoxRow *row, gpointe
 
     if (g_strcmp0(page_id, "playlists") == 0) {
         const char *path = g_object_get_data(G_OBJECT(row), "playlist-path");
-        if (path) playlists_view_show(ws->playlists_view, path);
+        if (path) tab_playlist_show(ws->tab_playlist, path);
     }
 
     if (adw_overlay_split_view_get_collapsed(ws->split_view)) {
@@ -518,14 +521,14 @@ static void on_track_open_album(const char *album, const char *album_artist,
 
     const char *section = gtk_stack_get_visible_child_name(ws->content_stack);
     if (g_strcmp0(section, "search") == 0) {
-        search_view_open_album(ws->search_view, album, album_artist);
+        tab_search_open_album(ws->tab_search, album, album_artist);
         return;
     }
     if (g_strcmp0(section, "playlists") == 0) {
-        playlists_view_open_album(ws->playlists_view, album, album_artist);
+        tab_playlist_open_album(ws->tab_playlist, album, album_artist);
         return;
     }
-    library_view_open_album(ws->library_view, section ? section : "albums",
+    view_library_open_album(ws->view_library, section ? section : "albums",
                             album, album_artist);
 }
 
@@ -538,14 +541,14 @@ static void on_track_open_artist(const char *artist, gpointer user_data) {
 
     const char *section = gtk_stack_get_visible_child_name(ws->content_stack);
     if (g_strcmp0(section, "search") == 0) {
-        search_view_open_artist(ws->search_view, artist);
+        tab_search_open_artist(ws->tab_search, artist);
         return;
     }
     if (g_strcmp0(section, "playlists") == 0) {
-        playlists_view_open_artist(ws->playlists_view, artist);
+        tab_playlist_open_artist(ws->tab_playlist, artist);
         return;
     }
-    library_view_open_artist(ws->library_view, section ? section : "artists", artist);
+    view_library_open_artist(ws->view_library, section ? section : "artists", artist);
 }
 
 /* Клик по жанру в шапке альбома: переключаемся на вкладку «Жанры» и делаем этот
@@ -556,30 +559,30 @@ static void on_album_open_genre(const char *genre, gpointer user_data) {
 
     select_sidebar_page(ws, "genres");
     gtk_stack_set_visible_child_name(ws->content_stack, "genres");
-    library_view_select_genre(ws->library_view, genre);
+    view_library_select_genre(ws->view_library, genre);
 }
 
 /* ===== Плейлисты: колбэки для меню трека и сердечек ===== */
 
 static gboolean on_is_favorite(const char *uri, gpointer user_data) {
     WindowState *ws = user_data;
-    return playlists_view_is_favorite(ws->playlists_view, uri);
+    return tab_playlist_is_favorite(ws->tab_playlist, uri);
 }
 
 static void on_toggle_favorite(const char *uri, gboolean favorite, gpointer user_data) {
     WindowState *ws = user_data;
-    playlists_view_set_favorite(ws->playlists_view, uri, favorite);
-    track_menu_refresh_favorites();
+    tab_playlist_set_favorite(ws->tab_playlist, uri, favorite);
+    menu_track_refresh_favorites();
 }
 
 static GPtrArray *on_list_playlists(gpointer user_data) {
     WindowState *ws = user_data;
-    return playlists_view_get_playlists(ws->playlists_view);
+    return tab_playlist_get_playlists(ws->tab_playlist);
 }
 
 static gboolean on_playlist_has(const char *path, const char *uri, gpointer user_data) {
     WindowState *ws = user_data;
-    return playlists_view_contains_uri(ws->playlists_view, path, uri);
+    return tab_playlist_contains_uri(ws->tab_playlist, path, uri);
 }
 
 /* Вопрос, когда трек уже есть в плейлисте: добавить вторую копию или удалить
@@ -604,9 +607,9 @@ static void on_playlist_ask_response(AdwAlertDialog *dialog, const char *respons
     if (!ctx) return;
 
     if (g_strcmp0(response, "add") == 0) {
-        playlists_view_add_uri_dup(ctx->ws->playlists_view, ctx->path, ctx->uri);
+        tab_playlist_add_uri_dup(ctx->ws->tab_playlist, ctx->path, ctx->uri);
     } else if (g_strcmp0(response, "remove") == 0) {
-        playlists_view_remove_uri(ctx->ws->playlists_view, ctx->path, ctx->uri);
+        tab_playlist_remove_uri(ctx->ws->tab_playlist, ctx->path, ctx->uri);
     }
 }
 
@@ -615,14 +618,14 @@ static void on_toggle_playlist(const char *path, const char *uri, gpointer user_
     if (!path || !uri) return;
 
     /* Трека в плейлисте нет — просто добавляем. */
-    if (!playlists_view_contains_uri(ws->playlists_view, path, uri)) {
-        playlists_view_add_uri(ws->playlists_view, path, uri);
-        track_menu_refresh_favorites();
+    if (!tab_playlist_contains_uri(ws->tab_playlist, path, uri)) {
+        tab_playlist_add_uri(ws->tab_playlist, path, uri);
+        menu_track_refresh_favorites();
         return;
     }
 
     /* Трек уже в плейлисте: спрашиваем, добавить ещё раз или удалить. */
-    Playlist *pl = playlist_find_by_path(playlists_view_get_playlists(ws->playlists_view),
+    Playlist *pl = playlist_find_by_path(tab_playlist_get_playlists(ws->tab_playlist),
                                          path);
     AdwDialog *dialog = adw_alert_dialog_new(_("Трек уже в плейлисте"),
                                              pl ? pl->name : NULL);
@@ -645,7 +648,7 @@ static void on_toggle_playlist(const char *path, const char *uri, gpointer user_
 static void on_create_playlist_clicked(GtkButton *btn, gpointer user_data) {
     (void)btn;
     WindowState *ws = user_data;
-    playlists_view_create_dialog(ws->playlists_view, ws->window);
+    tab_playlist_create_dialog(ws->tab_playlist, ws->window);
 }
 
 static GtkWidget *create_primary_menu_button(void) {
@@ -688,7 +691,7 @@ static void on_bottom_sheet_open_changed(GObject *object, GParamSpec *pspec,
     (void)pspec;
     WindowState *ws = user_data;
     if (!adw_bottom_sheet_get_open(ADW_BOTTOM_SHEET(object))) {
-        player_bar_close_queue(ws->full_player);
+        bar_player_close_queue(ws->full_player);
     }
 }
 
@@ -723,12 +726,12 @@ static void collect_state(WindowState *ws, AppState *s) {
     s->current_uri = cur ? g_strdup(cur->uri) : NULL;
     s->queue_visible = adw_overlay_split_view_get_show_sidebar(ws->queue_split_view);
 
-    ViewControls *vc = library_view_get_view_controls(ws->library_view);
+    MenuViewcontrols *vc = view_library_get_menu_viewcontrols(ws->view_library);
     if (vc) {
-        s->view_mode = view_controls_get_mode(vc);
-        s->view_zoom = view_controls_get_zoom(vc);
-        s->view_sort = view_controls_get_sort_field(vc);
-        s->view_sort_desc = view_controls_get_sort_descending(vc);
+        s->view_mode = menu_viewcontrols_get_mode(vc);
+        s->view_zoom = menu_viewcontrols_get_zoom(vc);
+        s->view_sort = menu_viewcontrols_get_sort_field(vc);
+        s->view_sort_desc = menu_viewcontrols_get_sort_descending(vc);
     }
 }
 
@@ -812,7 +815,7 @@ GtkWidget *main_window_new(AdwApplication *app, Player *player) {
     g_action_map_add_action_entries(G_ACTION_MAP(win), win_entries, G_N_ELEMENTS(win_entries), win);
     ws->refresh_action = G_SIMPLE_ACTION(g_action_map_lookup_action(G_ACTION_MAP(win), "refresh"));
 
-    /* Порог совпадает с широкой раскладкой плеер-бара (PLAYER_BAR_WIDE_MIN_WIDTH =
+    /* Порог совпадает с широкой раскладкой плеер-бара (BAR_PLAYER_WIDE_MIN_WIDTH =
      * 800): сайдбар сворачивается ровно тогда же, когда бар уходит в компактный
      * вид. Порог в sp — сохраняем синхронность при масштабировании. */
     AdwBreakpoint *bp = adw_breakpoint_new(adw_breakpoint_condition_parse("max-width: 800sp"));
@@ -850,6 +853,16 @@ GtkWidget *main_window_new(AdwApplication *app, Player *player) {
                                    GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     ws->sidebar_list = GTK_LIST_BOX(gtk_list_box_new());
     gtk_widget_add_css_class(GTK_WIDGET(ws->sidebar_list), "navigation-sidebar");
+
+    /* Раздел «Обзор»: подборки релизов всей медиатеки. */
+    gtk_list_box_append(ws->sidebar_list,
+                        ui_create_sidebar_section_header(_("Обзор"), NULL));
+    gtk_list_box_append(ws->sidebar_list,
+                        ui_create_sidebar_row("recently-added", _("Недавно добавленные"),
+                                              "document-open-recent-symbolic"));
+    gtk_list_box_append(ws->sidebar_list,
+                        ui_create_sidebar_row("new-releases", _("Новые релизы"),
+                                              "starred-symbolic"));
 
     /* Раздел «Альбомы». */
     gtk_list_box_append(ws->sidebar_list,
@@ -896,15 +909,15 @@ GtkWidget *main_window_new(AdwApplication *app, Player *player) {
     gtk_list_box_append(ws->sidebar_list, playlists_header);
 
 g_signal_connect(ws->sidebar_list, "row-selected", G_CALLBACK(on_sidebar_row_selected), ws);
-track_menu_set_open_album_cb(on_track_open_album, ws);
-track_menu_set_open_artist_cb(on_track_open_artist, ws);
-track_menu_set_show_info_cb(on_track_show_info, ws);
+menu_track_set_open_album_cb(on_track_open_album, ws);
+menu_track_set_open_artist_cb(on_track_open_artist, ws);
+menu_track_set_show_info_cb(on_track_show_info, ws);
 /* Карточки «другие альбомы» и ссылки на исполнителей на странице альбома ведут
  * туда же, куда соответствующие пункты меню трека. */
-album_detail_page_set_open_album_cb(on_track_open_album, ws);
-album_detail_page_set_open_artist_cb(on_track_open_artist, ws);
-album_detail_page_set_open_genre_cb(on_album_open_genre, ws);
-album_detail_page_set_edit_tags_cb(on_album_edit_tags, ws);
+view_album_details_set_open_album_cb(on_track_open_album, ws);
+view_album_details_set_open_artist_cb(on_track_open_artist, ws);
+view_album_details_set_open_genre_cb(on_album_open_genre, ws);
+view_album_details_set_edit_tags_cb(on_album_edit_tags, ws);
 gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sidebar_scroll), GTK_WIDGET(ws->sidebar_list));
 gtk_widget_set_vexpand(sidebar_scroll, TRUE);
 
@@ -914,28 +927,28 @@ adw_overlay_split_view_set_sidebar(ws->split_view, GTK_WIDGET(sidebar_page));
 /* ================= 2. ОСНОВНАЯ ОБЛАСТЬ КОНТЕНТА ================= */
 ws->content_stack = GTK_STACK(gtk_stack_new());
 gtk_stack_set_transition_type(ws->content_stack, GTK_STACK_TRANSITION_TYPE_CROSSFADE);
-    ws->library_view = library_view_new(player, ws->split_view);
-    library_view_attach_to_stack(ws->library_view, ws->content_stack);
+    ws->view_library = view_library_new(player, ws->split_view);
+    view_library_attach_to_stack(ws->view_library, ws->content_stack);
     /* Поиск — отдельный раздел стека: он охватывает всю медиатеку и владеет
      * собственным стеком навигации для страниц альбома/исполнителя. */
-    ws->search_view = search_view_new(player, ws->split_view);
-    gtk_stack_add_named(ws->content_stack, search_view_get_widget(ws->search_view),
+    ws->tab_search = tab_search_new(player, ws->split_view);
+    gtk_stack_add_named(ws->content_stack, tab_search_get_widget(ws->tab_search),
                         "search");
-    search_view_set_close_cb(ws->search_view, on_search_close, ws);
-    search_view_set_open_genre_cb(ws->search_view, on_search_open_genre, ws);
+    tab_search_set_close_cb(ws->tab_search, on_search_close, ws);
+    tab_search_set_open_genre_cb(ws->tab_search, on_search_open_genre, ws);
     /* Восстанавливаем вид браузера альбомов (размер элементов и сортировку). */
     {
-        ViewControls *vc = library_view_get_view_controls(ws->library_view);
+        MenuViewcontrols *vc = view_library_get_menu_viewcontrols(ws->view_library);
         if (vc) {
-            view_controls_set_mode(vc, (ViewMode)ws->state->view_mode);
-            view_controls_set_zoom(vc, (ViewZoom)ws->state->view_zoom);
-            view_controls_set_sort(vc, (ViewSortField)ws->state->view_sort,
+            menu_viewcontrols_set_mode(vc, (MenuViewcontrolsMode)ws->state->view_mode);
+            menu_viewcontrols_set_zoom(vc, (MenuViewcontrolsZoom)ws->state->view_zoom);
+            menu_viewcontrols_set_sort(vc, (MenuViewcontrolsSortField)ws->state->view_sort,
                                    ws->state->view_sort_desc);
         }
     }
-ws->playlists_view = playlists_view_new(player, ws->split_view, ws->sidebar_list,
+ws->tab_playlist = tab_playlist_new(player, ws->split_view, ws->sidebar_list,
                                         ws->content_stack);
-track_menu_set_playlist_cbs(on_is_favorite, on_toggle_favorite, on_list_playlists,
+menu_track_set_playlist_cbs(on_is_favorite, on_toggle_favorite, on_list_playlists,
                             on_playlist_has, on_toggle_playlist, ws);
 adw_overlay_split_view_set_content(ws->split_view, GTK_WIDGET(ws->content_stack));
 /* ================= 3. ПЛЕЕР: НИЖНИЙ БАР + ПОЛНОЭКРАННАЯ ШТОРКА ================= */
@@ -953,8 +966,8 @@ adw_overlay_split_view_set_pin_sidebar(ws->queue_split_view, TRUE);
 /* Панель скрыта по умолчанию (в т.ч. при пустой очереди на старте). */
 adw_overlay_split_view_set_show_sidebar(ws->queue_split_view, FALSE);
 adw_overlay_split_view_set_content(ws->queue_split_view, GTK_WIDGET(ws->split_view));
-ws->queue_view = queue_view_new(player, FALSE);
-adw_overlay_split_view_set_sidebar(ws->queue_split_view, queue_view_get_widget(ws->queue_view));
+ws->view_queue = view_queue_new(player, FALSE);
+adw_overlay_split_view_set_sidebar(ws->queue_split_view, view_queue_get_widget(ws->view_queue));
 
 /* На узком окне панель очереди делаем накладной (collapsed). В режиме разделения
  * AdwOverlaySplitView вычитает минимум содержимого из доступной ширины и при
@@ -984,19 +997,19 @@ g_object_bind_property(ws->bottom_sheet, "bottom-bar-height",
                        ws->queue_split_view, "margin-bottom",
                        G_BINDING_SYNC_CREATE);
 
-ws->player_bar = player_bar_new(player, PLAYER_BAR_VARIANT_BAR);
-adw_bottom_sheet_set_bottom_bar(ws->bottom_sheet, player_bar_get_widget(ws->player_bar));
+ws->bar_player = bar_player_new(player, BAR_PLAYER_VARIANT_BAR);
+adw_bottom_sheet_set_bottom_bar(ws->bottom_sheet, bar_player_get_widget(ws->bar_player));
 
 /* Кнопка в баре открывает/закрывает боковую панель очереди. */
-GtkWidget *queue_btn = player_bar_get_queue_button(ws->player_bar);
+GtkWidget *queue_btn = bar_player_get_queue_button(ws->bar_player);
 if (queue_btn) {
     g_object_bind_property(ws->queue_split_view, "show-sidebar",
                            queue_btn, "active",
                            G_BINDING_BIDIRECTIONAL | G_BINDING_SYNC_CREATE);
 }
 
-ws->full_player = player_bar_new(player, PLAYER_BAR_VARIANT_FULLSCREEN);
-adw_bottom_sheet_set_sheet(ws->bottom_sheet, player_bar_get_widget(ws->full_player));
+ws->full_player = bar_player_new(player, BAR_PLAYER_VARIANT_FULLSCREEN);
+adw_bottom_sheet_set_sheet(ws->bottom_sheet, bar_player_get_widget(ws->full_player));
 /* Сворачивание шторки закрывает встроенную панель очереди развёрнутого плеера. */
 g_signal_connect(ws->bottom_sheet, "notify::open",
                  G_CALLBACK(on_bottom_sheet_open_changed), ws);
@@ -1006,13 +1019,13 @@ adw_bottom_sheet_set_can_open(ws->bottom_sheet, TRUE);
 
 /* Плеер переходит в компактный вид ровно тогда же, когда сворачивается сайдбар:
  * брейкпоинт и ширина широкой раскладки бара выставлены на один порог (800).
- * Проверку по собственной ширине player_bar оставляет как страховку — отдельных
+ * Проверку по собственной ширине bar_player оставляет как страховку — отдельных
  * брейкпоинтов быть не может, libadwaita применяет сеттеры только текущего
  * (последнего подходящего). */
 GValue mobile_val = G_VALUE_INIT;
 g_value_init(&mobile_val, G_TYPE_BOOLEAN);
 g_value_set_boolean(&mobile_val, TRUE);
-adw_breakpoint_add_setter(bp, G_OBJECT(player_bar_get_widget(ws->player_bar)),
+adw_breakpoint_add_setter(bp, G_OBJECT(bar_player_get_widget(ws->bar_player)),
                           "mobile", &mobile_val);
 g_value_unset(&mobile_val);
 

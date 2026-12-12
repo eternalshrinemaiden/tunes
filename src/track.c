@@ -118,6 +118,21 @@ char **track_split_artists(const char *artist_tag) {
     return split_by_regex(artist_tag, tag_split_regex(TRUE));
 }
 
+gboolean track_tag_has_artist(const char *tag, const char *artist) {
+    char **names = track_split_artists(tag);
+    if (!names) return FALSE;
+
+    gboolean found = FALSE;
+    for (guint i = 0; names[i] != NULL; i++) {
+        if (g_strcmp0(names[i], artist) == 0) {
+            found = TRUE;
+            break;
+        }
+    }
+    g_strfreev(names);
+    return found;
+}
+
 char **track_split_genres(const char *genre_tag) {
     return split_by_regex(genre_tag, tag_split_regex(FALSE));
 }
@@ -135,8 +150,9 @@ const char *track_display_album(const char *album) {
 
 Track *track_new(const char *uri, const char *title, const char *artist,
                  const char *album, const char *album_artist, const char *genre,
-                 guint track_number, guint disc_number, const char *disc_subtitle,
-                 const char *date, const char *cover_path, guint duration) {
+                 const char *label, guint track_number, guint disc_number,
+                 const char *disc_subtitle, const char *date,
+                 const char *cover_path, guint duration) {
     Track *t = g_new0(Track, 1);
     t->refcount      = 1;
     t->uri           = g_strdup(uri);
@@ -145,6 +161,7 @@ Track *track_new(const char *uri, const char *title, const char *artist,
     t->album         = g_strdup(album);
     t->album_artist  = g_strdup(album_artist);
     t->genre         = g_strdup(genre);
+    t->label         = g_strdup(label);
     t->track_number  = track_number;
     t->disc_number   = disc_number;
     t->disc_subtitle = g_strdup(disc_subtitle);
@@ -158,10 +175,11 @@ Track *track_new(const char *uri, const char *title, const char *artist,
 Track *track_copy(const Track *t) {
     if (!t) return NULL;
     Track *copy = track_new(t->uri, t->title, t->artist, t->album, t->album_artist,
-                            t->genre, t->track_number, t->disc_number, t->disc_subtitle,
-                            t->date, t->cover_path, t->duration);
+                            t->genre, t->label, t->track_number, t->disc_number,
+                            t->disc_subtitle, t->date, t->cover_path, t->duration);
     copy->mtime = t->mtime;
     copy->size  = t->size;
+    copy->added = t->added;
     return copy;
 }
 
@@ -179,6 +197,7 @@ void track_unref(Track *t) {
     g_free(t->album);
     g_free(t->album_artist);
     g_free(t->genre);
+    g_free(t->label);
     g_free(t->disc_subtitle);
     g_free(t->date);
     g_free(t->cover_path);

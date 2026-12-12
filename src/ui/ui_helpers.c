@@ -187,10 +187,21 @@ G_DEFINE_FINAL_TYPE(TunesEqualizer, tunes_equalizer, GTK_TYPE_WIDGET)
 #define EQ_HEIGHT 14
 #define EQ_BAR_W  3.0
 
+/* Глобальное состояние воспроизведения: эквалайзер анимируется только когда
+ * трек действительно играет; на паузе столбики замирают. Обновляется из
+ * on_player_updated() при каждом изменении состояния плеера. */
+static gboolean s_equalizer_playing = FALSE;
+
+void ui_set_playing_state(gboolean playing) {
+    s_equalizer_playing = playing;
+}
+
 static gboolean tunes_equalizer_tick(GtkWidget *widget, GdkFrameClock *clock,
                                         gpointer user_data) {
     (void)clock; (void)user_data;
     TunesEqualizer *self = TUNES_EQUALIZER(widget);
+    /* На паузе не двигаем фазу и не перерисовываем — столбики замирают. */
+    if (!s_equalizer_playing) return G_SOURCE_CONTINUE;
     self->phase += 0.012;
     if (self->phase > 1.0e6) self->phase = 0.0;
     gtk_widget_queue_draw(widget);
@@ -1384,13 +1395,31 @@ void ui_highlight_playing_in_list(GtkListBox *list, const char *playing_uri) {
     }
 }
 
+/* Зарегистрированный на странице колбэк подсветки (см. ui_set_playing_refresh). */
+typedef struct {
+    UiPlayingRefreshFn fn;
+    gpointer data;
+} UiPlayingRefresh;
+
 void ui_highlight_playing_on_page(GtkWidget *page, const char *playing_uri) {
     if (!page) return;
     /* Страница (в т.ч. вложенная) может держать несколько списков-строк; их
      * регистрируют под ключом "playing-listboxes" (GPtrArray<GtkListBox*>). */
     GPtrArray *lists = g_object_get_data(G_OBJECT(page), "playing-listboxes");
-    if (!lists) return;
-    for (guint i = 0; i < lists->len; i++) {
-        ui_highlight_playing_in_list(g_ptr_array_index(lists, i), playing_uri);
+    if (lists) {
+        for (guint i = 0; i < lists->len; i++) {
+            ui_highlight_playing_in_list(g_ptr_array_index(lists, i), playing_uri);
+        }
     }
+    /* Виртуализированные списки (без GtkListBox) регистрируют колбэк. */
+    UiPlayingRefresh *pr = g_object_get_data(G_OBJECT(page), "playing-refresh");
+    if (pr && pr->fn) pr->fn(pr->data, playing_uri);
+}
+
+void ui_set_playing_refresh(GtkWidget *page, UiPlayingRefreshFn fn, gpointer data) {
+    if (!page) return;
+    UiPlayingRefresh *pr = g_new0(UiPlayingRefresh, 1);
+    pr->fn = fn;
+    pr->data = data;
+    g_object_set_data_full(G_OBJECT(page), "playing-refresh", pr, g_free);
 }

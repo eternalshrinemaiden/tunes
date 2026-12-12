@@ -1,5 +1,5 @@
 #pragma once
-#include "view_controls.h"
+#include "menu_viewcontrols.h"
 #include <adwaita.h>
 
 typedef struct _MediaBrowser MediaBrowser;
@@ -38,7 +38,7 @@ typedef struct {
 } MediaBrowserConfig;
 
 MediaBrowser *media_browser_new(GListStore *store,
-                                ViewControls *controls,
+                                MenuViewcontrols *controls,
                                 const MediaBrowserConfig *config,
                                 MediaItemActivatedFn on_activate,
                                 gpointer user_data);
