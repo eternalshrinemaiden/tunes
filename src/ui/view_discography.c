@@ -371,6 +371,9 @@ static void ensure_discog_css(void) {
         "}"
         ".discog-host:hover { background-color: mix(@card_bg_color, @window_fg_color, 0.03); }"
         ".discog-host:active { background-color: mix(@card_bg_color, @window_fg_color, 0.06); }"
+        /* Строку-разделитель «Диск N» не подсвечиваем при наведении/нажатии. */
+        ".discog-sep-host:hover,"
+        ".discog-sep-host:active { background-color: @card_bg_color; }"
         /* Играющий трек подсвечивается акцентным цветом текста (класс accent,
          * как на странице альбома), без заливки фона. */
         /* Разделители между строками внутри карточки прозрачные. */
@@ -385,7 +388,6 @@ static void ensure_discog_css(void) {
         "  border-bottom-right-radius: 12px;"
         "}"
         ".discog-card { padding: 8px 12px; }"
-        ".discog-card.discog-sep { padding-top: 14px; padding-bottom: 6px; }"
         /* Фон области прокрутки делаем прозрачным, чтобы он совпадал с фоном
          * страницы (как в очереди, см. view_queue.c). */
         ".discog-scroll,"
@@ -657,6 +659,8 @@ static void discog_setup(GtkListItemFactory *factory, GtkListItem *li, gpointer 
 static void discog_host_apply(GtkWidget *host, DiscogItem *item) {
     if (!host) return;
     gtk_widget_add_css_class(host, "discog-host");
+    if (item->kind == DISCOG_ITEM_DISC_SEPARATOR) gtk_widget_add_css_class(host, "discog-sep-host");
+    else                                          gtk_widget_remove_css_class(host, "discog-sep-host");
     if (item->group_first) gtk_widget_add_css_class(host, "discog-first");
     else                   gtk_widget_remove_css_class(host, "discog-first");
     if (item->group_last) gtk_widget_add_css_class(host, "discog-last");
