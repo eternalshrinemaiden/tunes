@@ -10,7 +10,7 @@
  * без полной перепривязки списка (в GTK 4.12+ items-changed для того же элемента
  * не вызывает повторный bind). */
 #define TRACK_ITEM_TYPE (track_item_get_type())
-G_DECLARE_FINAL_TYPE(TrackItem, track_item, DENCHIKU, TRACK_ITEM, GObject)
+G_DECLARE_FINAL_TYPE(TrackItem, track_item, TUNES, TRACK_ITEM, GObject)
 
 struct _TrackItem {
     GObject parent_instance;
@@ -29,7 +29,7 @@ G_DEFINE_FINAL_TYPE(TrackItem, track_item, G_TYPE_OBJECT)
 
 static void track_item_set_property(GObject *obj, guint prop_id,
                                     const GValue *value, GParamSpec *pspec) {
-    TrackItem *self = DENCHIKU_TRACK_ITEM(obj);
+    TrackItem *self = TUNES_TRACK_ITEM(obj);
     switch (prop_id) {
         case ITEM_PROP_PLAYING: self->playing = g_value_get_boolean(value); break;
         default: G_OBJECT_WARN_INVALID_PROPERTY_ID(obj, prop_id, pspec);
@@ -38,7 +38,7 @@ static void track_item_set_property(GObject *obj, guint prop_id,
 
 static void track_item_get_property(GObject *obj, guint prop_id,
                                     GValue *value, GParamSpec *pspec) {
-    TrackItem *self = DENCHIKU_TRACK_ITEM(obj);
+    TrackItem *self = TUNES_TRACK_ITEM(obj);
     switch (prop_id) {
         case ITEM_PROP_PLAYING: g_value_set_boolean(value, self->playing); break;
         default: G_OBJECT_WARN_INVALID_PROPERTY_ID(obj, prop_id, pspec);
@@ -102,9 +102,9 @@ static int track_cover_size(TrackList *tl) {
  * она меняется без перепривязки ячеек. */
 static const char *zoom_class(ViewZoom z) {
     switch (z) {
-        case VIEW_ZOOM_SMALL: return "denchiku-zoom-small";
-        case VIEW_ZOOM_LARGE: return "denchiku-zoom-large";
-        default:              return "denchiku-zoom-medium";
+        case VIEW_ZOOM_SMALL: return "tunes-zoom-small";
+        case VIEW_ZOOM_LARGE: return "tunes-zoom-large";
+        default:              return "tunes-zoom-medium";
     }
 }
 
@@ -121,33 +121,33 @@ static void ensure_row_css(void) {
 
     GtkCssProvider *css = gtk_css_provider_new();
     gtk_css_provider_load_from_string(css,
-        ".denchiku-playing-title { color: @accent_color; }"
-        ".denchiku-drop-above {"
+        ".tunes-playing-title { color: @accent_color; }"
+        ".tunes-drop-above {"
         "  background-image: linear-gradient(to bottom, @accent_color 3px, transparent 3px);"
         "}"
-        ".denchiku-drop-below {"
+        ".tunes-drop-below {"
         "  background-image: linear-gradient(to top, @accent_color 3px, transparent 3px);"
         "}"
-        "columnview.denchiku-dragging row {"
+        "columnview.tunes-dragging row {"
         "  box-shadow: none;"
         "  outline: none;"
         "  border-color: transparent;"
         "}"
-        "columnview.denchiku-dragging row:hover,"
-        "columnview.denchiku-dragging row:active {"
+        "columnview.tunes-dragging row:hover,"
+        "columnview.tunes-dragging row:active {"
         "  background-color: transparent;"
         "}"
-        "columnview.denchiku-compact > header {"
+        "columnview.tunes-compact > header {"
         "  min-height: 0; padding: 0; margin: 0;"
         "  border: none; background: none; box-shadow: none;"
         "}"
         /* Высота строки: базовая для очереди и по зуму для подробного списка.
          * Кнопки в суффиксе выше строки-минимума по умолчанию, поэтому задаём
          * нижнюю границу, иначе содержимое обрезается (у ячейки overflow:hidden). */
-        "columnview.denchiku-tracks row { min-height: 48px; }"
-        "columnview.denchiku-zoom-small row { min-height: 48px; }"
-        "columnview.denchiku-zoom-medium row { min-height: 80px; }"
-        "columnview.denchiku-zoom-large row { min-height: 112px; }");
+        "columnview.tunes-tracks row { min-height: 48px; }"
+        "columnview.tunes-zoom-small row { min-height: 48px; }"
+        "columnview.tunes-zoom-medium row { min-height: 80px; }"
+        "columnview.tunes-zoom-large row { min-height: 112px; }");
     gtk_style_context_add_provider_for_display(gdk_display_get_default(),
                                                GTK_STYLE_PROVIDER(css),
                                                GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
@@ -188,9 +188,9 @@ static void row_set_playing(GtkWidget *title, GtkWidget *icon, gboolean playing)
     if (icon) gtk_widget_set_visible(icon, playing);
     if (title) {
         if (playing) {
-            gtk_widget_add_css_class(title, "denchiku-playing-title");
+            gtk_widget_add_css_class(title, "tunes-playing-title");
         } else {
-            gtk_widget_remove_css_class(title, "denchiku-playing-title");
+            gtk_widget_remove_css_class(title, "tunes-playing-title");
         }
     }
 }
@@ -203,7 +203,7 @@ static void on_item_playing_changed(GObject *obj, GParamSpec *pspec, gpointer us
     GtkWidget *box = user_data;
     row_set_playing(g_object_get_data(G_OBJECT(box), "title-label"),
                     g_object_get_data(G_OBJECT(box), "playing-icon"),
-                    DENCHIKU_TRACK_ITEM(obj)->playing);
+                    TUNES_TRACK_ITEM(obj)->playing);
 }
 
 static void playing_handler_unbind(GtkWidget *box) {
@@ -226,37 +226,37 @@ static void playing_handler_bind(GtkWidget *box, TrackItem *item) {
 
 static int cmp_title(gconstpointer a, gconstpointer b, gpointer user_data) {
     (void)user_data;
-    const Track *t1 = DENCHIKU_TRACK_ITEM((gpointer)a)->track;
-    const Track *t2 = DENCHIKU_TRACK_ITEM((gpointer)b)->track;
+    const Track *t1 = TUNES_TRACK_ITEM((gpointer)a)->track;
+    const Track *t2 = TUNES_TRACK_ITEM((gpointer)b)->track;
     return g_utf8_collate(t1->title ? t1->title : "", t2->title ? t2->title : "");
 }
 
 static int cmp_artist(gconstpointer a, gconstpointer b, gpointer user_data) {
     (void)user_data;
-    const Track *t1 = DENCHIKU_TRACK_ITEM((gpointer)a)->track;
-    const Track *t2 = DENCHIKU_TRACK_ITEM((gpointer)b)->track;
+    const Track *t1 = TUNES_TRACK_ITEM((gpointer)a)->track;
+    const Track *t2 = TUNES_TRACK_ITEM((gpointer)b)->track;
     return g_utf8_collate(t1->artist ? t1->artist : "", t2->artist ? t2->artist : "");
 }
 
 static int cmp_album(gconstpointer a, gconstpointer b, gpointer user_data) {
     (void)user_data;
-    const Track *t1 = DENCHIKU_TRACK_ITEM((gpointer)a)->track;
-    const Track *t2 = DENCHIKU_TRACK_ITEM((gpointer)b)->track;
+    const Track *t1 = TUNES_TRACK_ITEM((gpointer)a)->track;
+    const Track *t2 = TUNES_TRACK_ITEM((gpointer)b)->track;
     return g_utf8_collate(t1->album ? t1->album : "", t2->album ? t2->album : "");
 }
 
 static int cmp_year(gconstpointer a, gconstpointer b, gpointer user_data) {
     (void)user_data;
-    const Track *t1 = DENCHIKU_TRACK_ITEM((gpointer)a)->track;
-    const Track *t2 = DENCHIKU_TRACK_ITEM((gpointer)b)->track;
+    const Track *t1 = TUNES_TRACK_ITEM((gpointer)a)->track;
+    const Track *t2 = TUNES_TRACK_ITEM((gpointer)b)->track;
     /* Сортируем по полной дате релиза (ISO-строка), а не только по году. */
     return track_date_compare(t1->date, t2->date);
 }
 
 static int cmp_duration(gconstpointer a, gconstpointer b, gpointer user_data) {
     (void)user_data;
-    guint d1 = DENCHIKU_TRACK_ITEM((gpointer)a)->track->duration;
-    guint d2 = DENCHIKU_TRACK_ITEM((gpointer)b)->track->duration;
+    guint d1 = TUNES_TRACK_ITEM((gpointer)a)->track->duration;
+    guint d2 = TUNES_TRACK_ITEM((gpointer)b)->track->duration;
     if (d1 == d2) return 0;
     if (d1 == 0) return 1;  /* неизвестная длительность — в конец */
     if (d2 == 0) return -1;
@@ -267,8 +267,8 @@ static int cmp_duration(gconstpointer a, gconstpointer b, gpointer user_data) {
 
 static void clear_drop_indicator(TrackList *tl) {
     if (!tl->drop_row) return;
-    gtk_widget_remove_css_class(tl->drop_row, "denchiku-drop-above");
-    gtk_widget_remove_css_class(tl->drop_row, "denchiku-drop-below");
+    gtk_widget_remove_css_class(tl->drop_row, "tunes-drop-above");
+    gtk_widget_remove_css_class(tl->drop_row, "tunes-drop-below");
     tl->drop_row = NULL;
 }
 
@@ -282,7 +282,7 @@ static void set_drop_indicator(TrackList *tl, GtkWidget *row, gboolean above) {
     if (!target) return;
     tl->drop_row = target;
     tl->drop_above = above;
-    gtk_widget_add_css_class(target, above ? "denchiku-drop-above" : "denchiku-drop-below");
+    gtk_widget_add_css_class(target, above ? "tunes-drop-above" : "tunes-drop-below");
 }
 
 /* Контейнер со строками: внутри GtkColumnView это встроенный GtkListView
@@ -421,14 +421,14 @@ static GdkContentProvider *on_row_drag_prepare(GtkDragSource *source, double x,
 static void on_row_drag_begin(GtkDragSource *source, GdkDrag *drag, gpointer user_data) {
     (void)source; (void)drag;
     TrackList *tl = user_data;
-    gtk_widget_add_css_class(GTK_WIDGET(tl->view), "denchiku-dragging");
+    gtk_widget_add_css_class(GTK_WIDGET(tl->view), "tunes-dragging");
 }
 
 static void on_row_drag_end(GtkDragSource *source, GdkDrag *drag,
                             gboolean delete_data, gpointer user_data) {
     (void)source; (void)drag; (void)delete_data;
     TrackList *tl = user_data;
-    gtk_widget_remove_css_class(GTK_WIDGET(tl->view), "denchiku-dragging");
+    gtk_widget_remove_css_class(GTK_WIDGET(tl->view), "tunes-dragging");
     clear_drop_indicator(tl);
 }
 
@@ -501,10 +501,10 @@ static void sync_row_triggers(GtkWidget *box) {
     if (!menu_btn) return;
 
     GtkWidget *row = row_widget_of(box);
-    if (!row || g_object_get_data(G_OBJECT(row), "denchiku-row-triggers")) return;
+    if (!row || g_object_get_data(G_OBJECT(row), "tunes-row-triggers")) return;
 
     track_menu_add_triggers(row, menu_btn);
-    g_object_set_data(G_OBJECT(row), "denchiku-row-triggers", GINT_TO_POINTER(1));
+    g_object_set_data(G_OBJECT(row), "tunes-row-triggers", GINT_TO_POINTER(1));
 }
 
 static void on_row_content_mapped(GtkWidget *box, gpointer user_data) {
@@ -526,9 +526,9 @@ static void attach_row_menu(GtkWidget *box, GtkWidget *suffix, TrackList *tl) {
 
     /* Первый bind может пройти до вставки строки в дерево — тогда триггеры
      * доставит обработчик первого отображения содержимого строки. */
-    if (!g_object_get_data(G_OBJECT(box), "denchiku-map-watch")) {
+    if (!g_object_get_data(G_OBJECT(box), "tunes-map-watch")) {
         g_signal_connect(box, "map", G_CALLBACK(on_row_content_mapped), NULL);
-        g_object_set_data(G_OBJECT(box), "denchiku-map-watch", GINT_TO_POINTER(1));
+        g_object_set_data(G_OBJECT(box), "tunes-map-watch", GINT_TO_POINTER(1));
     }
     sync_row_triggers(box);
 }
@@ -576,7 +576,7 @@ static void cover_setup(GtkListItemFactory *factory, GtkListItem *li, gpointer u
 static void cover_bind(GtkListItemFactory *factory, GtkListItem *li, gpointer user_data) {
     (void)factory;
     TrackList *tl = user_data;
-    Track *t = DENCHIKU_TRACK_ITEM(gtk_list_item_get_item(li))->track;
+    Track *t = TUNES_TRACK_ITEM(gtk_list_item_get_item(li))->track;
     set_cover(gtk_list_item_get_child(li), t ? t->cover_path : NULL, track_cover_size(tl));
 }
 
@@ -667,19 +667,19 @@ static void label_setup(GtkListItemFactory *factory, GtkListItem *li, gpointer u
 
 static void artist_bind(GtkListItemFactory *factory, GtkListItem *li, gpointer user_data) {
     (void)factory; (void)user_data;
-    Track *t = DENCHIKU_TRACK_ITEM(gtk_list_item_get_item(li))->track;
+    Track *t = TUNES_TRACK_ITEM(gtk_list_item_get_item(li))->track;
     gtk_label_set_text(GTK_LABEL(gtk_list_item_get_child(li)), t && t->artist ? t->artist : "");
 }
 
 static void album_bind(GtkListItemFactory *factory, GtkListItem *li, gpointer user_data) {
     (void)factory; (void)user_data;
-    Track *t = DENCHIKU_TRACK_ITEM(gtk_list_item_get_item(li))->track;
+    Track *t = TUNES_TRACK_ITEM(gtk_list_item_get_item(li))->track;
     gtk_label_set_text(GTK_LABEL(gtk_list_item_get_child(li)), t && t->album ? track_display_album(t->album) : "");
 }
 
 static void year_bind(GtkListItemFactory *factory, GtkListItem *li, gpointer user_data) {
     (void)factory; (void)user_data;
-    Track *t = DENCHIKU_TRACK_ITEM(gtk_list_item_get_item(li))->track;
+    Track *t = TUNES_TRACK_ITEM(gtk_list_item_get_item(li))->track;
     char *text = (t && t->year > 0) ? g_strdup_printf("%u", t->year) : g_strdup("");
     gtk_label_set_text(GTK_LABEL(gtk_list_item_get_child(li)), text);
     g_free(text);
@@ -696,7 +696,7 @@ static void duration_setup(GtkListItemFactory *factory, GtkListItem *li, gpointe
 
 static void duration_bind(GtkListItemFactory *factory, GtkListItem *li, gpointer user_data) {
     (void)factory; (void)user_data;
-    Track *t = DENCHIKU_TRACK_ITEM(gtk_list_item_get_item(li))->track;
+    Track *t = TUNES_TRACK_ITEM(gtk_list_item_get_item(li))->track;
     char *text = ui_format_duration(t ? t->duration : 0);
     gtk_label_set_text(GTK_LABEL(gtk_list_item_get_child(li)), text);
     g_free(text);
@@ -844,7 +844,7 @@ void track_list_play_position(TrackList *tl, guint position) {
     for (guint i = 0; i < n; i++) {
         GObject *obj = g_list_model_get_item(G_LIST_MODEL(sel), i);
         if (!obj) continue;
-        g_ptr_array_add(tracks, DENCHIKU_TRACK_ITEM(obj)->track);
+        g_ptr_array_add(tracks, TUNES_TRACK_ITEM(obj)->track);
         g_object_unref(obj);
     }
     player_set_queue_and_play(tl->player, tracks, (int)position);
@@ -942,9 +942,9 @@ void track_list_refresh(TrackList *tl) {
     ViewZoom zoom = view_controls_get_zoom(tl->cfg.controls);
     if (zoom != tl->last_zoom) {
         tl->last_zoom = zoom;
-        gtk_widget_remove_css_class(GTK_WIDGET(tl->view), "denchiku-zoom-small");
-        gtk_widget_remove_css_class(GTK_WIDGET(tl->view), "denchiku-zoom-medium");
-        gtk_widget_remove_css_class(GTK_WIDGET(tl->view), "denchiku-zoom-large");
+        gtk_widget_remove_css_class(GTK_WIDGET(tl->view), "tunes-zoom-small");
+        gtk_widget_remove_css_class(GTK_WIDGET(tl->view), "tunes-zoom-medium");
+        gtk_widget_remove_css_class(GTK_WIDGET(tl->view), "tunes-zoom-large");
         gtk_widget_add_css_class(GTK_WIDGET(tl->view), zoom_class(zoom));
         cover_column_rebuild(tl);
     }
@@ -954,8 +954,8 @@ void track_list_refresh(TrackList *tl) {
 
 static void build_compact(TrackList *tl) {
     gtk_widget_add_css_class(GTK_WIDGET(tl->view), "rich-list");
-    gtk_widget_add_css_class(GTK_WIDGET(tl->view), "denchiku-compact");
-    gtk_widget_add_css_class(GTK_WIDGET(tl->view), "denchiku-tracks");
+    gtk_widget_add_css_class(GTK_WIDGET(tl->view), "tunes-compact");
+    gtk_widget_add_css_class(GTK_WIDGET(tl->view), "tunes-tracks");
 
     GtkListItemFactory *factory = gtk_signal_list_item_factory_new();
     g_signal_connect(factory, "setup", G_CALLBACK(compact_setup), tl);
@@ -975,7 +975,7 @@ static void build_compact(TrackList *tl) {
 
 static void build_detailed(TrackList *tl) {
     gtk_widget_add_css_class(GTK_WIDGET(tl->view), "data-table");
-    gtk_widget_add_css_class(GTK_WIDGET(tl->view), "denchiku-tracks");
+    gtk_widget_add_css_class(GTK_WIDGET(tl->view), "tunes-tracks");
     gtk_widget_add_css_class(GTK_WIDGET(tl->view), zoom_class(tl->last_zoom));
 
     /* Обложка — отдельный безымянный несортируемый столбец фиксированной ширины
@@ -1111,7 +1111,7 @@ static void ensure_uri_index(TrackList *tl) {
 static Track *store_track_at(TrackList *tl, guint index) {
     GObject *obj = g_list_model_get_item(G_LIST_MODEL(tl->store), index);
     if (!obj) return NULL;
-    Track *t = DENCHIKU_TRACK_ITEM(obj)->track;
+    Track *t = TUNES_TRACK_ITEM(obj)->track;
     g_object_unref(obj);
     return t;
 }

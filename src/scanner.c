@@ -64,7 +64,7 @@ static char *extract_and_cache_cover(const GstTagList *tags) {
     }
 
     char *hash = g_compute_checksum_for_data(G_CHECKSUM_SHA256, map.data, map.size);
-    char *dir = g_build_filename(g_get_user_cache_dir(), "denchiku", "covers", NULL);
+    char *dir = g_build_filename(g_get_user_cache_dir(), "tunes", "covers", NULL);
     g_mkdir_with_parents(dir, 0755);
     char *filepath = g_strdup_printf("%s/%s.img", dir, hash);
     g_free(dir);
@@ -454,7 +454,7 @@ static void scan_thread_func(GTask *task, gpointer source_object, gpointer task_
 
     GThread *threads[SCAN_MAX_THREADS] = { NULL };
     for (guint i = 0; i < n_threads; i++) {
-        threads[i] = g_thread_new("denchiku-scan", scan_worker_thread, &work);
+        threads[i] = g_thread_new("tunes-scan", scan_worker_thread, &work);
     }
     for (guint i = 0; i < n_threads; i++) {
         g_thread_join(threads[i]);

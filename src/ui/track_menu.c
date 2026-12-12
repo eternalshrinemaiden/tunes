@@ -62,7 +62,7 @@ void track_menu_set_playlist_cbs(TrackIsFavoriteFn is_favorite,
 }
 
 static void ensure_favorite_css(void) {
-    /* Цвет сердечка теперь общий дизайн-токен (@denchiku_favorite), поэтому
+    /* Цвет сердечка теперь общий дизайн-токен (@tunes_favorite), поэтому
      * отдельный провайдер не нужен — достаточно инициализировать токены. */
     ui_theme_init();
 }
@@ -94,11 +94,11 @@ static void update_favorite_button(GtkWidget *btn) {
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(btn), favorite);
     /* Закрашенное красное сердечко для «Любимых», контурное — для остальных. */
     gtk_button_set_icon_name(GTK_BUTTON(btn),
-        favorite ? "denchiku-heart-filled-symbolic" : "denchiku-heart-outline-symbolic");
+        favorite ? "tunes-heart-filled-symbolic" : "tunes-heart-outline-symbolic");
     if (favorite) {
-        gtk_widget_add_css_class(btn, "denchiku-favorite");
+        gtk_widget_add_css_class(btn, "tunes-favorite");
     } else {
-        gtk_widget_remove_css_class(btn, "denchiku-favorite");
+        gtk_widget_remove_css_class(btn, "tunes-favorite");
     }
     gtk_widget_set_tooltip_text(btn, favorite ? _("Убрать из любимых")
                                                : _("Добавить в любимые"));
@@ -154,7 +154,7 @@ GtkWidget *track_favorite_button_new(const char *uri) {
     ensure_favorite_css();
 
     GtkWidget *btn = gtk_toggle_button_new();
-    gtk_button_set_icon_name(GTK_BUTTON(btn), "denchiku-heart-outline-symbolic");
+    gtk_button_set_icon_name(GTK_BUTTON(btn), "tunes-heart-outline-symbolic");
     gtk_widget_add_css_class(btn, "flat");
     gtk_widget_set_valign(btn, GTK_ALIGN_CENTER);
     gtk_widget_set_tooltip_text(btn, _("Добавить в любимые"));
@@ -174,7 +174,7 @@ static GtkWidget *create_entity_favorite_button(int kind) {
     ensure_favorite_css();
 
     GtkWidget *btn = gtk_toggle_button_new();
-    gtk_button_set_icon_name(GTK_BUTTON(btn), "denchiku-heart-outline-symbolic");
+    gtk_button_set_icon_name(GTK_BUTTON(btn), "tunes-heart-outline-symbolic");
     gtk_widget_add_css_class(btn, "flat");
     gtk_widget_set_valign(btn, GTK_ALIGN_CENTER);
     gtk_widget_set_tooltip_text(btn, _("Добавить в любимые"));

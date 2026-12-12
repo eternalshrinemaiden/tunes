@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# Упаковка Denchiku для Windows (запускается внутри окружения MSYS2 UCRT64).
+# Упаковка Tunes для Windows (запускается внутри окружения MSYS2 UCRT64).
 #
-# Собирает самодостаточный каталог dist/denchiku: сам exe, все его зависимости
+# Собирает самодостаточный каталог dist/tunes: сам exe, все его зависимости
 # из UCRT64, плагины GStreamer, тему иконок Adwaita и схемы GSettings. Каталог
 # можно заархивировать и запускать на Windows без установленного MSYS2.
 #
@@ -14,8 +14,8 @@ set -euo pipefail
 
 build_dir="${1:-build-win}"
 prefix="${MINGW_PREFIX:-/ucrt64}"
-dist="dist/denchiku"
-exe="$build_dir/denchiku.exe"
+dist="dist/tunes"
+exe="$build_dir/tunes.exe"
 
 if [ ! -f "$exe" ]; then
     echo "Не найден собранный $exe" >&2
@@ -56,7 +56,7 @@ collect_deps() {
     done
 }
 
-echo "==> Зависимости denchiku.exe"
+echo "==> Зависимости tunes.exe"
 collect_deps "$exe"
 
 echo "==> Плагины GStreamer"

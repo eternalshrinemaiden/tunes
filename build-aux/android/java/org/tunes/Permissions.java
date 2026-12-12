@@ -1,4 +1,4 @@
-package org.denchiku;
+package org.tunes;
 
 import android.app.Activity;
 import android.os.Build;

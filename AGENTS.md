@@ -4,7 +4,7 @@
 
 ## Что это за проект
 
-**Denchiku** — аудиоплеер для рабочего стола GNOME, сфокусированный на управлении
+**Tunes** — аудиоплеер для рабочего стола GNOME, сфокусированный на управлении
 медиатекой. Язык — C (C11), GUI — GTK 4 + Libadwaita, воспроизведение и чтение
 тегов — GStreamer (`gst-discoverer`/`playbin`), обложки — GdkPixbuf.
 
@@ -19,7 +19,7 @@ gstreamer-pbutils-1.0, gdk-pixbuf-2.0, meson, ninja).
 ```bash
 meson setup build          # первичная конфигурация (каталог build/ уже создан)
 meson compile -C build     # сборка
-./build/denchiku              # запуск
+./build/tunes              # запуск
 ```
 
 Эквивалент: `ninja -C build`. Установка: `meson install -C build`.
@@ -85,10 +85,10 @@ meson.build описание сборки
 
 ## Хранилища данных
 
-- `~/.cache/denchiku/library.cache` — список треков; `~/.cache/denchiku/covers/` — обложки.
-- `~/.local/share/denchiku/playlists/` — плейлисты (в т.ч. `favorites.m3u8`).
+- `~/.cache/tunes/library.cache` — список треков; `~/.cache/tunes/covers/` — обложки.
+- `~/.local/share/tunes/playlists/` — плейлисты (в т.ч. `favorites.m3u8`).
 - `~/<Музыка>` — папка сканирования (XDG).
-- `~/.config/denchiku/state.ini` — состояние сессии; `settings.ini` — tag-splitting.
+- `~/.config/tunes/state.ini` — состояние сессии; `settings.ini` — tag-splitting.
 
 ## Важные ограничения UI (учитывать при правках вёрстки)
 

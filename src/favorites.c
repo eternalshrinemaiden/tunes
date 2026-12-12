@@ -19,7 +19,7 @@ typedef struct {
 } FavoritesListener;
 
 static char *favorites_filepath(void) {
-    char *dir = g_build_filename(g_get_user_config_dir(), "denchiku", NULL);
+    char *dir = g_build_filename(g_get_user_config_dir(), "tunes", NULL);
     g_mkdir_with_parents(dir, 0755);
     char *path = g_build_filename(dir, "favorites.ini", NULL);
     g_free(dir);
@@ -67,7 +67,7 @@ static void favorites_load(void) {
 }
 
 static void favorites_save(void) {
-    GString *s = g_string_new("# denchiku: любимые альбомы и исполнители\n");
+    GString *s = g_string_new("# tunes: любимые альбомы и исполнители\n");
 
     if (g_album_likes) {
         GHashTableIter it;

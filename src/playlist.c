@@ -7,7 +7,7 @@
 #define FAVORITE_FILE "favorites.m3u8"
 
 static char *get_data_playlists_dir(void) {
-    return g_build_filename(g_get_user_data_dir(), "denchiku", "playlists", NULL);
+    return g_build_filename(g_get_user_data_dir(), "tunes", "playlists", NULL);
 }
 
 static char *get_favorites_path(void) {

@@ -1,4 +1,4 @@
-project('denchiku', 'c',
+project('tunes', 'c',
   version: '0.3.0',
   default_options: ['warning_level=2', 'c_std=c11']
 )
@@ -63,24 +63,27 @@ deps = [
 # po/. Исходные строки остаются msgid'ами, а переводы подбираются из установленных
 # каталогов locale. GETTEXT_PACKAGE нужен glib/gi18n.h, LOCALEDIR — bindtextdomain.
 i18n = import('i18n')
-add_project_arguments(
-  '-DGETTEXT_PACKAGE="denchiku"',
-  '-DLOCALEDIR="@0@"'.format(get_option('prefix') / get_option('localedir')),
-  # Единый источник версии — project(version:); отсюда её берут диалог «О
-  # программе» (APP_VERSION) и генерируемая метаинформация ниже.
-  '-DAPP_VERSION="@0@"'.format(meson.project_version()),
-  language: 'c',
-)
+
+# Константы сборки отдаём коду через сгенерированный config.h. Единый источник
+# версии — project(version:): отсюда её берёт диалог «О программе» (APP_VERSION),
+# а ту же версию получает шаблон метаинформации ниже — номер не дублируется.
+conf = configuration_data()
+conf.set_quoted('APP_ID', 'org.svyata.tunes')
+conf.set_quoted('APP_VERSION', meson.project_version())
+conf.set_quoted('GETTEXT_PACKAGE', 'tunes')
+conf.set_quoted('LOCALEDIR', get_option('prefix') / get_option('localedir'))
+conf.set_quoted('RESOURCE_PREFIX', '/org/svyata/tunes')
+config_h = configure_file(output: 'config.h', configuration: conf)
 
 inc = include_directories('src', 'src/ui')
 
 gnome = import('gnome')
 
 resources = gnome.compile_resources(
-  'denchiku-resources',
-  'src/denchiku.gresource.xml',
+  'tunes-resources',
+  'src/tunes.gresource.xml',
   source_dir: 'src',
-  c_name: 'denchiku',
+  c_name: 'tunes',
 )
 
 sources = files(
@@ -126,7 +129,7 @@ if host_machine.system() == 'android' and meson.version().version_compare('>=1.9
   exe_kwargs += {'android_exe_type': 'application'}
 endif
 
-executable('denchiku', sources, resources,
+executable('tunes', sources, resources, config_h,
   include_directories: inc,
   dependencies: deps,
   install: true,
@@ -134,20 +137,20 @@ executable('denchiku', sources, resources,
 )
 
 # Файлы интеграции с рабочим столом нужны для Flatpak и системной установки.
-install_data('data/org.svyata.denchiku.desktop',
+install_data('data/org.svyata.tunes.desktop',
   install_dir: get_option('datadir') / 'applications',
 )
 # Метаинформация генерируется из шаблона: версия текущего релиза берётся из
 # project(version:), чтобы не править номер в нескольких файлах.
 metainfo = configure_file(
-  input: 'data/org.svyata.denchiku.metainfo.xml.in',
-  output: 'org.svyata.denchiku.metainfo.xml',
+  input: 'data/org.svyata.tunes.metainfo.xml.in',
+  output: 'org.svyata.tunes.metainfo.xml',
   configuration: {'VERSION': meson.project_version()},
 )
 install_data(metainfo,
   install_dir: get_option('datadir') / 'metainfo',
 )
-install_data('data/icons/org.svyata.denchiku.svg',
+install_data('data/icons/org.svyata.tunes.svg',
   install_dir: get_option('datadir') / 'icons' / 'hicolor' / 'scalable' / 'apps',
 )
 

@@ -30,7 +30,7 @@ pixiewood generate
 python3 build-aux/android/add_permissions.py \
     .pixiewood/android/app/src/main/AndroidManifest.xml
 mkdir -p .pixiewood/android/app/src/main/java/org
-cp -r build-aux/android/java/org/denchiku \
+cp -r build-aux/android/java/org/tunes \
     .pixiewood/android/app/src/main/java/org/
 
 pixiewood build

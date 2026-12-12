@@ -41,7 +41,7 @@ static const char *const FILTER_LABELS[FILTER_COUNT] = {
 /* ===== элементы модели списка ===== */
 
 #define SEARCH_HEADER_ITEM_TYPE (search_header_item_get_type())
-G_DECLARE_FINAL_TYPE(SearchHeaderItem, search_header_item, DENCHIKU, SEARCH_HEADER_ITEM, GObject)
+G_DECLARE_FINAL_TYPE(SearchHeaderItem, search_header_item, TUNES, SEARCH_HEADER_ITEM, GObject)
 struct _SearchHeaderItem { GObject parent_instance; };
 G_DEFINE_FINAL_TYPE(SearchHeaderItem, search_header_item, G_TYPE_OBJECT)
 static void search_header_item_class_init(SearchHeaderItemClass *klass) { (void)klass; }
@@ -51,7 +51,7 @@ static void search_header_item_init(SearchHeaderItem *self) { (void)self; }
  * совпадений строим при привязке строки (только для видимых), а не заранее для
  * всех найденных треков — на широком запросе это экономит тысячи аллокаций. */
 #define SEARCH_TRACK_ITEM_TYPE (search_track_item_get_type())
-G_DECLARE_FINAL_TYPE(SearchTrackItem, search_track_item, DENCHIKU, SEARCH_TRACK_ITEM, GObject)
+G_DECLARE_FINAL_TYPE(SearchTrackItem, search_track_item, TUNES, SEARCH_TRACK_ITEM, GObject)
 struct _SearchTrackItem {
     GObject parent_instance;
     Track *track;          /* заимствованный указатель */
@@ -68,7 +68,7 @@ static void search_track_item_finalize(GObject *obj) {
 
 static void search_track_item_set_property(GObject *obj, guint prop_id,
                                            const GValue *value, GParamSpec *pspec) {
-    SearchTrackItem *self = DENCHIKU_SEARCH_TRACK_ITEM(obj);
+    SearchTrackItem *self = TUNES_SEARCH_TRACK_ITEM(obj);
     switch (prop_id) {
         case TRACK_ITEM_PROP_PLAYING: self->playing = g_value_get_boolean(value); break;
         default: G_OBJECT_WARN_INVALID_PROPERTY_ID(obj, prop_id, pspec);
@@ -77,7 +77,7 @@ static void search_track_item_set_property(GObject *obj, guint prop_id,
 
 static void search_track_item_get_property(GObject *obj, guint prop_id,
                                            GValue *value, GParamSpec *pspec) {
-    SearchTrackItem *self = DENCHIKU_SEARCH_TRACK_ITEM(obj);
+    SearchTrackItem *self = TUNES_SEARCH_TRACK_ITEM(obj);
     switch (prop_id) {
         case TRACK_ITEM_PROP_PLAYING: g_value_set_boolean(value, self->playing); break;
         default: G_OBJECT_WARN_INVALID_PROPERTY_ID(obj, prop_id, pspec);
@@ -106,7 +106,7 @@ static SearchTrackItem *search_track_item_new(Track *t) {
 
 /* Карточка полноразмерной сетки «Показать все». */
 #define SEARCH_GRID_ITEM_TYPE (search_grid_item_get_type())
-G_DECLARE_FINAL_TYPE(SearchGridItem, search_grid_item, DENCHIKU, SEARCH_GRID_ITEM, GObject)
+G_DECLARE_FINAL_TYPE(SearchGridItem, search_grid_item, TUNES, SEARCH_GRID_ITEM, GObject)
 struct _SearchGridItem {
     GObject parent_instance;
     char *title;
@@ -119,7 +119,7 @@ struct _SearchGridItem {
 G_DEFINE_FINAL_TYPE(SearchGridItem, search_grid_item, G_TYPE_OBJECT)
 
 static void search_grid_item_finalize(GObject *obj) {
-    SearchGridItem *self = DENCHIKU_SEARCH_GRID_ITEM(obj);
+    SearchGridItem *self = TUNES_SEARCH_GRID_ITEM(obj);
     g_free(self->title);
     g_free(self->subtitle);
     g_free(self->cover);
@@ -877,7 +877,7 @@ static void row_set_playing(GtkWidget *box, gboolean playing) {
 
 static void on_item_playing_changed(GObject *obj, GParamSpec *pspec, gpointer user_data) {
     (void)pspec;
-    row_set_playing(user_data, DENCHIKU_SEARCH_TRACK_ITEM(obj)->playing);
+    row_set_playing(user_data, TUNES_SEARCH_TRACK_ITEM(obj)->playing);
 }
 
 static void row_playing_unbind(GtkWidget *box) {
@@ -1022,7 +1022,7 @@ static void on_list_bind(GtkListItemFactory *factory, GtkListItem *li, gpointer 
         g_object_set_data(G_OBJECT(box), "kind", GINT_TO_POINTER(kind));
     }
 
-    if (!is_header) populate_track_row(box, sv, DENCHIKU_SEARCH_TRACK_ITEM(item));
+    if (!is_header) populate_track_row(box, sv, TUNES_SEARCH_TRACK_ITEM(item));
 }
 
 static void on_list_unbind(GtkListItemFactory *factory, GtkListItem *li, gpointer user_data) {
@@ -1043,8 +1043,8 @@ static void on_list_activate(GtkListView *view, guint position, gpointer user_da
     if (position == 0) return; /* шапка */
     GObject *obj = g_list_model_get_item(G_LIST_MODEL(sv->store), position);
     if (!obj) return;
-    if (DENCHIKU_IS_SEARCH_TRACK_ITEM(obj)) {
-        SearchTrackItem *it = DENCHIKU_SEARCH_TRACK_ITEM(obj);
+    if (TUNES_IS_SEARCH_TRACK_ITEM(obj)) {
+        SearchTrackItem *it = TUNES_SEARCH_TRACK_ITEM(obj);
         play_track(sv, it->track);
     }
     g_object_unref(obj);
@@ -1080,7 +1080,7 @@ static void on_grid_setup(GtkListItemFactory *factory, GtkListItem *li, gpointer
 
 static void on_grid_bind(GtkListItemFactory *factory, GtkListItem *li, gpointer user_data) {
     (void)factory; (void)user_data;
-    SearchGridItem *item = DENCHIKU_SEARCH_GRID_ITEM(gtk_list_item_get_item(li));
+    SearchGridItem *item = TUNES_SEARCH_GRID_ITEM(gtk_list_item_get_item(li));
     GtkWidget *box = gtk_list_item_get_child(li);
 
     gtk_widget_set_size_request(box, SEARCH_GRID_COVER + 12, -1);
@@ -1109,7 +1109,7 @@ static void on_grid_activate(GtkGridView *grid, guint position, gpointer user_da
     SearchView *sv = user_data;
     GObject *obj = g_list_model_get_item(G_LIST_MODEL(gtk_grid_view_get_model(grid)), position);
     if (!obj) return;
-    SearchGridItem *item = DENCHIKU_SEARCH_GRID_ITEM(obj);
+    SearchGridItem *item = TUNES_SEARCH_GRID_ITEM(obj);
     if (item->is_artist) search_view_open_artist(sv, item->title);
     else search_view_open_album(sv, item->title, item->album_artist);
     g_object_unref(obj);
@@ -1394,8 +1394,8 @@ void search_view_refresh_playing(SearchView *sv, const char *playing_uri) {
     for (guint i = 1; i < n; i++) {
         GObject *obj = g_list_model_get_item(G_LIST_MODEL(sv->store), i);
         if (!obj) continue;
-        if (DENCHIKU_IS_SEARCH_TRACK_ITEM(obj)) {
-            SearchTrackItem *it = DENCHIKU_SEARCH_TRACK_ITEM(obj);
+        if (TUNES_IS_SEARCH_TRACK_ITEM(obj)) {
+            SearchTrackItem *it = TUNES_SEARCH_TRACK_ITEM(obj);
             gboolean want = playing_uri && it->track && it->track->uri &&
                             g_strcmp0(it->track->uri, playing_uri) == 0;
             if (it->playing != want) g_object_set(obj, "playing", want, NULL);

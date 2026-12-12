@@ -8,8 +8,8 @@
       "args": [],
       "stopAtEntry": false,
       "externalConsole": false,
-      "cwd": "/home/svyata/Проекты/denchiku/src/ui",
-      "program": "/home/svyata/Проекты/denchiku/src/ui/build/Debug/outDebug",
+      "cwd": "/home/svyata/Проекты/tunes/src/ui",
+      "program": "/home/svyata/Проекты/tunes/src/ui/build/Debug/outDebug",
       "MIMode": "gdb",
       "miDebuggerPath": "gdb",
       "setupCommands": [

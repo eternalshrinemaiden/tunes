@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Манифест pixiewood для сборки Denchiku под Android.
+<!-- Манифест pixiewood для сборки Tunes под Android.
      Сборка: pixiewood prepare -a /opt/android-studio -s $ANDROID_HOME build-aux/android/pixiewood.xml
              pixiewood generate && pixiewood build -->
 <app xmlns="https://sp1rit.arpa/pixiewood/" xmlns:xi="http://www.w3.org/2001/XInclude">
   <metainfo vercalc="sem121010">
-    <xi:include href="src://data/org.svyata.denchiku.metainfo.xml" parse="xml"/>
+    <xi:include href="src://data/org.svyata.tunes.metainfo.xml" parse="xml"/>
   </metainfo>
   <style>
     <theme name="adw"/>
     <icon type="generate">
-      <drawable target="foreground" scale=".5" type="svg" path="src://data/icons/org.svyata.denchiku.svg"/>
+      <drawable target="foreground" scale=".5" type="svg" path="src://data/icons/org.svyata.tunes.svg"/>
       <color target="background">#FFFFFF</color>
     </icon>
   </style>
@@ -24,7 +24,7 @@
     <gdk-pixbuf/>
     <libadwaita/>
   </dependencies>
-  <build target="denchiku">
+  <build target="tunes">
     <architectures>
       <arch>aarch64</arch>
     </architectures>

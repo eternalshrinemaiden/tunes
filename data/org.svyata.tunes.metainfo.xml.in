@@ -2,13 +2,13 @@
 <!-- Шаблон AppStream-метаинформации. Номер текущей версии подставляет meson
      из project(version:), чтобы его не приходилось дублировать руками. -->
 <component type="desktop-application" xmlns="https://specifications.freedesktop.org/metainfo/1.0">
-  <id>org.svyata.denchiku</id>
+  <id>org.svyata.tunes</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
-  <name>Denchiku</name>
+  <name>Tunes</name>
   <summary>Аудиоплеер для рабочего стола GNOME</summary>
   <description>
-    <p>Denchiku — аудиоплеер для рабочего стола GNOME, сфокусированный на управлении медиатекой.</p>
+    <p>Tunes — аудиоплеер для рабочего стола GNOME, сфокусированный на управлении медиатекой.</p>
     <p>Возможности:</p>
     <ul>
       <li>Автоматическое сканирование папки «Музыка» с чтением тегов.</li>
@@ -19,14 +19,14 @@
       <li>Плеер-бар с адаптивной вёрсткой и полноэкранным плеером.</li>
     </ul>
   </description>
-  <launchable type="desktop-id">org.svyata.denchiku.desktop</launchable>
+  <launchable type="desktop-id">org.svyata.tunes.desktop</launchable>
   <developer id="org.svyata">
     <name>svyata</name>
   </developer>
-  <url type="homepage">https://github.com/eternalshrinemaiden/denchiku</url>
-  <url type="bugtracker">https://github.com/eternalshrinemaiden/denchiku/issues</url>
+  <url type="homepage">https://github.com/eternalshrinemaiden/tunes</url>
+  <url type="bugtracker">https://github.com/eternalshrinemaiden/tunes/issues</url>
   <provides>
-    <binary>denchiku</binary>
+    <binary>tunes</binary>
   </provides>
   <categories>
     <category>AudioVideo</category>

@@ -3,7 +3,7 @@
 #ifdef __ANDROID__
 #include <jni.h>
 
-/* JavaVM и класс-хелпер кэшируются в JNI_OnLoad: libdenchiku загружается
+/* JavaVM и класс-хелпер кэшируются в JNI_OnLoad: libtunes загружается
  * через System.loadLibrary, поэтому JNI_OnLoad вызывается один раз с уже
  * установленным классовым загрузчиком приложения (FindClass работает). */
 static JavaVM *g_vm = NULL;
@@ -17,7 +17,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
     if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK)
         return JNI_ERR;
 
-    jclass cls = (*env)->FindClass(env, "org/denchiku/Permissions");
+    jclass cls = (*env)->FindClass(env, "org/tunes/Permissions");
     if (cls && !(*env)->ExceptionCheck(env))
         g_permissions_class = (jclass)(*env)->NewGlobalRef(env, cls);
     else if ((*env)->ExceptionCheck(env))
@@ -27,7 +27,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
     return JNI_VERSION_1_6;
 }
 
-void denchiku_android_request_audio_permission(void) {
+void tunes_android_request_audio_permission(void) {
     if (!g_vm || !g_permissions_class)
         return;
 
@@ -50,5 +50,5 @@ void denchiku_android_request_audio_permission(void) {
 }
 
 #else
-void denchiku_android_request_audio_permission(void) {}
+void tunes_android_request_audio_permission(void) {}
 #endif

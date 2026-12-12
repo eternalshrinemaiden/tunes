@@ -42,7 +42,7 @@ void album_detail_page_set_edit_tags_cb(AlbumEditTagsFn cb, gpointer user_data) 
 
 /* Префикс внутренней ссылки на исполнителя: клик по такому href не открывает
  * внешний URI, а переходит на страницу исполнителя. */
-#define ARTIST_HREF_PREFIX "denchiku-artist:"
+#define ARTIST_HREF_PREFIX "tunes-artist:"
 
 static gboolean on_artist_link_activated(GtkLabel *label, const char *uri,
                                          gpointer user_data) {
@@ -559,24 +559,24 @@ static void apply_hero_layout(AlbumHeroLayout *hl, gboolean narrow) {
 /* Ширина окна, ниже которой шапка складывается в столбик (обложка сверху). */
 #define HERO_NARROW_WIDTH 820
 
-#define DENCHIKU_TYPE_HERO_HOLDER (denchiku_hero_holder_get_type())
-G_DECLARE_FINAL_TYPE(DenchikuHeroHolder, denchiku_hero_holder, DENCHIKU, HERO_HOLDER, GtkWidget)
+#define TUNES_TYPE_HERO_HOLDER (tunes_hero_holder_get_type())
+G_DECLARE_FINAL_TYPE(TunesHeroHolder, tunes_hero_holder, TUNES, HERO_HOLDER, GtkWidget)
 
-struct _DenchikuHeroHolder {
+struct _TunesHeroHolder {
     GtkWidget parent_instance;
     GtkWidget *child;
     AlbumHeroLayout *hl;
 };
 
-G_DEFINE_FINAL_TYPE(DenchikuHeroHolder, denchiku_hero_holder, GTK_TYPE_WIDGET)
+G_DEFINE_FINAL_TYPE(TunesHeroHolder, tunes_hero_holder, GTK_TYPE_WIDGET)
 
 /* В GTK4 нет сигнала о ресайзе окна, поэтому раскладку переключаем прямо в
  * allocate — он вызывается только при реальном изменении размера, без опроса
  * кадров. */
-static void denchiku_hero_holder_measure(GtkWidget *widget, GtkOrientation orientation,
+static void tunes_hero_holder_measure(GtkWidget *widget, GtkOrientation orientation,
                                       int for_size, int *minimum, int *natural,
                                       int *minimum_baseline, int *natural_baseline) {
-    DenchikuHeroHolder *self = DENCHIKU_HERO_HOLDER(widget);
+    TunesHeroHolder *self = TUNES_HERO_HOLDER(widget);
     if (self->child) {
         gtk_widget_measure(self->child, orientation, for_size,
                            minimum, natural, minimum_baseline, natural_baseline);
@@ -605,8 +605,8 @@ static void hero_layout_free(gpointer data) {
     g_free(hl);
 }
 
-static void denchiku_hero_holder_allocate(GtkWidget *widget, int width, int height, int baseline) {
-    DenchikuHeroHolder *self = DENCHIKU_HERO_HOLDER(widget);
+static void tunes_hero_holder_allocate(GtkWidget *widget, int width, int height, int baseline) {
+    TunesHeroHolder *self = TUNES_HERO_HOLDER(widget);
     if (!self->child) return;
     /* Решение принимаем по ширине окна: страница альбома лежит в GtkScrolledWindow
      * с горизонтальной политикой NEVER, который выдаёт содержимому его
@@ -623,26 +623,26 @@ static void denchiku_hero_holder_allocate(GtkWidget *widget, int width, int heig
     gtk_widget_allocate(self->child, width, height, baseline, NULL);
 }
 
-static void denchiku_hero_holder_dispose(GObject *object) {
-    DenchikuHeroHolder *self = DENCHIKU_HERO_HOLDER(object);
+static void tunes_hero_holder_dispose(GObject *object) {
+    TunesHeroHolder *self = TUNES_HERO_HOLDER(object);
     g_clear_pointer(&self->child, gtk_widget_unparent);
-    G_OBJECT_CLASS(denchiku_hero_holder_parent_class)->dispose(object);
+    G_OBJECT_CLASS(tunes_hero_holder_parent_class)->dispose(object);
 }
 
-static void denchiku_hero_holder_class_init(DenchikuHeroHolderClass *klass) {
-    G_OBJECT_CLASS(klass)->dispose = denchiku_hero_holder_dispose;
+static void tunes_hero_holder_class_init(TunesHeroHolderClass *klass) {
+    G_OBJECT_CLASS(klass)->dispose = tunes_hero_holder_dispose;
 }
 
-static void denchiku_hero_holder_init(DenchikuHeroHolder *self) {
+static void tunes_hero_holder_init(TunesHeroHolder *self) {
     self->child = NULL;
     self->hl = NULL;
     GtkLayoutManager *layout = gtk_custom_layout_new(NULL,
-        denchiku_hero_holder_measure, denchiku_hero_holder_allocate);
+        tunes_hero_holder_measure, tunes_hero_holder_allocate);
     gtk_widget_set_layout_manager(GTK_WIDGET(self), layout);
 }
 
-static GtkWidget *denchiku_hero_holder_new(AlbumHeroLayout *hl) {
-    DenchikuHeroHolder *holder = g_object_new(DENCHIKU_TYPE_HERO_HOLDER, NULL);
+static GtkWidget *tunes_hero_holder_new(AlbumHeroLayout *hl) {
+    TunesHeroHolder *holder = g_object_new(TUNES_TYPE_HERO_HOLDER, NULL);
     holder->hl = hl;
     holder->child = hl->hero_box;
     gtk_widget_set_parent(hl->hero_box, GTK_WIDGET(holder));
@@ -1201,7 +1201,7 @@ AdwNavigationPage *album_detail_page_create(Player *player,
     gtk_box_append(GTK_BOX(hl->hero_box), hl->meta_box);
     gtk_box_append(GTK_BOX(hl->hero_box), hl->cover_box);
     g_object_set_data_full(G_OBJECT(hl->hero_box), "hero-layout", hl, hero_layout_free);
-    gtk_box_append(GTK_BOX(vbox), denchiku_hero_holder_new(hl));
+    gtk_box_append(GTK_BOX(vbox), tunes_hero_holder_new(hl));
 
     /* Список треков альбома */
     GtkListBox *sub_list = GTK_LIST_BOX(gtk_list_box_new());

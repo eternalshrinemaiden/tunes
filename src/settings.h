@@ -3,7 +3,7 @@
 
 /* Настройки разбиения тегов (tag-splitting). Для исполнителей и жанров хранится
  * собственный список разделителей, который можно редактировать в окне настроек.
- * Хранятся в ~/.config/denchiku/settings.ini. */
+ * Хранятся в ~/.config/tunes/settings.ini. */
 
 typedef struct {
     gboolean  enabled;     /* включено ли разбиение для этой категории */
@@ -44,7 +44,7 @@ void tag_split_add_separator(gboolean artists, const char *separator);
 void tag_split_remove_separator(gboolean artists, const char *separator);
 
 /* ===== внешний редактор тегов =====
- * Denchiku сам теги не правит: для этого запускается выбранное пользователем
+ * Tunes сам теги не правит: для этого запускается выбранное пользователем
  * приложение. Значение — идентификатор .desktop, путь к .desktop-файлу или путь
  * к исполняемому файлу; пустая строка означает «не выбрано». */
 

@@ -1,16 +1,16 @@
-# German translations for denchiku package.
-# Copyright (C) 2026 THE denchiku'S COPYRIGHT HOLDER
-# This file is distributed under the same license as the denchiku package.
+# German translations for tunes package.
+# Copyright (C) 2026 THE tunes'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the tunes package.
 # Automatically generated, 2026.
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: denchiku 0.2.0\n"
-"Report-Msgid-Bugs-To: https://github.com/eternalshrinemaiden/denchiku/"
+"Project-Id-Version: tunes 0.2.0\n"
+"Report-Msgid-Bugs-To: https://github.com/eternalshrinemaiden/tunes/"
 "issues\n"
 "POT-Creation-Date: 2026-12-04 22:17+0300\n"
 "PO-Revision-Date: 2026-12-04 22:00+0300\n"
-"Last-Translator: Denchiku\n"
+"Last-Translator: Tunes\n"
 "Language-Team: German\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
@@ -547,10 +547,10 @@ msgstr "Mediathek-Ordner"
 
 #: src/ui/settings_dialog.c:486
 msgid ""
-"Папки, в которых Denchiku ищет музыку. По умолчанию — системная папка "
+"Папки, в которых Tunes ищет музыку. По умолчанию — системная папка "
 "«Музыка»; можно добавить свои."
 msgstr ""
-"Die Ordner, in denen Denchiku nach Musik sucht. Standardmäßig der "
+"Die Ordner, in denen Tunes nach Musik sucht. Standardmäßig der "
 "Systemordner «Musik»; eigene können hinzugefügt werden."
 
 #: src/ui/settings_dialog.c:507

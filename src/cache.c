@@ -15,7 +15,7 @@
 #define CACHE_VERSION 3
 
 static char *get_cache_filepath(void) {
-    char *dir = g_build_filename(g_get_user_cache_dir(), "denchiku", NULL);
+    char *dir = g_build_filename(g_get_user_cache_dir(), "tunes", NULL);
     g_mkdir_with_parents(dir, 0755);
     char *path = g_build_filename(dir, "library.cache", NULL);
     g_free(dir);

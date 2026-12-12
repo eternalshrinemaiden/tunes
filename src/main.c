@@ -1,3 +1,5 @@
+#include "config.h"
+
 #include "android_permissions.h"
 #include "cache.h"
 #include "player.h"
@@ -64,7 +66,7 @@ static void on_activate(AdwApplication *app, gpointer user_data) {
     /* Иконки-сердечки (контур/закрашенное) лежат в ресурсах приложения. */
     gtk_icon_theme_add_resource_path(
         gtk_icon_theme_get_for_display(gdk_display_get_default()),
-        "/org/svyata/denchiku/icons");
+        RESOURCE_PREFIX "/icons");
 
     ctx->window = main_window_new(app, ctx->player);
     gtk_window_present(GTK_WINDOW(ctx->window));
@@ -88,7 +90,7 @@ static void on_activate(AdwApplication *app, gpointer user_data) {
 #ifdef __ANDROID__
     /* Без этого разрешения сканер не увидит файлы на внешнем хранилище.
      * Активность к этому моменту уже создана GTK-рантаймом. */
-    denchiku_android_request_audio_permission();
+    tunes_android_request_audio_permission();
 #endif
 }
 
@@ -156,7 +158,7 @@ int main(int argc, char **argv) {
     /* Статистика прослушиваний — до запуска воспроизведения. */
     stats_load();
 
-    AdwApplication *app = adw_application_new("org.svyata.denchiku", G_APPLICATION_DEFAULT_FLAGS);
+    AdwApplication *app = adw_application_new(APP_ID, G_APPLICATION_DEFAULT_FLAGS);
 
     /* Действие выхода по Ctrl+Q */
     const GActionEntry app_entries[] = {

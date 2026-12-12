@@ -1,4 +1,4 @@
-# Denchiku
+# Tunes
 
 Аудиоплеер для рабочего стола GNOME, сфокусированный на управлении медиатекой.
 Написан на C с использованием GTK 4, Libadwaita и GStreamer.
@@ -34,15 +34,15 @@
 
 Данные хранятся в каталоге кэша пользователя:
 
-- `~/.cache/denchiku/library.cache` — список треков (формат GKeyFile);
-- `~/.cache/denchiku/covers/` — извлечённые обложки альбомов.
+- `~/.cache/tunes/library.cache` — список треков (формат GKeyFile);
+- `~/.cache/tunes/covers/` — извлечённые обложки альбомов.
 
 Кэш заполняется при сканировании и читается при следующем запуске для
 мгновенного показа медиатеки до завершения фонового сканирования.
 
 Плейлисты хранятся в формате M3U/M3U8:
 
-- `~/.local/share/denchiku/playlists/` — собственные плейлисты, созданные в
+- `~/.local/share/tunes/playlists/` — собственные плейлисты, созданные в
   приложении, включая стандартный `favorites.m3u8` («Любимые треки»);
 - плейлисты в папке «Музыка» (`~/<Музыка>`, включая вложенные папки) также
   показываются в боковой панели.
@@ -93,14 +93,14 @@ meson setup build
 meson compile -C build
 
 # Запуск
-./build/denchiku
+./build/tunes
 ```
 
 Эквивалентно через Ninja напрямую:
 
 ```bash
 ninja -C build
-./build/denchiku
+./build/tunes
 ```
 
 ### Установка в систему
@@ -113,7 +113,7 @@ sudo meson install -C build
 
 ### Сборка Flatpak
 
-Манифест `org.svyata.denchiku.yml` собирает приложение в сандбоксе с рантаймом
+Манифест `org.svyata.tunes.yml` собирает приложение в сандбоксе с рантаймом
 `org.gnome.Platform` версии 51 (runtime и SDK указаны в манифесте).
 
 Нужны `flatpak` и `flatpak-builder`, а также рантайм и SDK:
@@ -140,21 +140,21 @@ flatpak install --user flathub org.gnome.Sdk//51 org.gnome.Platform//51
 Сборка и установка для текущего пользователя:
 
 ```bash
-flatpak-builder --user --install --force-clean build-flatpak org.svyata.denchiku.yml
-flatpak run org.svyata.denchiku
+flatpak-builder --user --install --force-clean build-flatpak org.svyata.tunes.yml
+flatpak run org.svyata.tunes
 ```
 
 Сборка в один переносимый файл-бандл `.flatpak`:
 
 ```bash
-flatpak build-bundle ~/.local/share/flatpak/repo org.svyata.denchiku.flatpak \
-  org.svyata.denchiku --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo
+flatpak build-bundle ~/.local/share/flatpak/repo org.svyata.tunes.flatpak \
+  org.svyata.tunes --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo
 ```
 
 Установка бандла на другой машине:
 
 ```bash
-flatpak install --user org.svyata.denchiku.flatpak
+flatpak install --user org.svyata.tunes.flatpak
 ```
 
 ### Сборка под Android

@@ -23,50 +23,50 @@ void ui_measure_min_width(GtkWidget *child, GtkOrientation orientation, int for_
     }
 }
 
-#define DENCHIKU_TYPE_MIN_WIDTH_BIN (denchiku_min_width_bin_get_type())
-G_DECLARE_FINAL_TYPE(DenchikuMinWidthBin, denchiku_min_width_bin, DENCHIKU, MIN_WIDTH_BIN, GtkWidget)
+#define TUNES_TYPE_MIN_WIDTH_BIN (tunes_min_width_bin_get_type())
+G_DECLARE_FINAL_TYPE(TunesMinWidthBin, tunes_min_width_bin, TUNES, MIN_WIDTH_BIN, GtkWidget)
 
-struct _DenchikuMinWidthBin {
+struct _TunesMinWidthBin {
     GtkWidget parent_instance;
     GtkWidget *child;
 };
 
-G_DEFINE_FINAL_TYPE(DenchikuMinWidthBin, denchiku_min_width_bin, GTK_TYPE_WIDGET)
+G_DEFINE_FINAL_TYPE(TunesMinWidthBin, tunes_min_width_bin, GTK_TYPE_WIDGET)
 
-static void denchiku_min_width_bin_measure(GtkWidget *widget, GtkOrientation orientation,
+static void tunes_min_width_bin_measure(GtkWidget *widget, GtkOrientation orientation,
                                         int for_size, int *minimum, int *natural,
                                         int *minimum_baseline, int *natural_baseline) {
-    DenchikuMinWidthBin *self = DENCHIKU_MIN_WIDTH_BIN(widget);
+    TunesMinWidthBin *self = TUNES_MIN_WIDTH_BIN(widget);
     ui_measure_min_width(self->child, orientation, for_size,
                          minimum, natural, minimum_baseline, natural_baseline);
 }
 
-static void denchiku_min_width_bin_allocate(GtkWidget *widget, int width, int height, int baseline) {
-    DenchikuMinWidthBin *self = DENCHIKU_MIN_WIDTH_BIN(widget);
+static void tunes_min_width_bin_allocate(GtkWidget *widget, int width, int height, int baseline) {
+    TunesMinWidthBin *self = TUNES_MIN_WIDTH_BIN(widget);
     if (self->child) {
         gtk_widget_allocate(self->child, width, height, baseline, NULL);
     }
 }
 
-static void denchiku_min_width_bin_dispose(GObject *object) {
-    DenchikuMinWidthBin *self = DENCHIKU_MIN_WIDTH_BIN(object);
+static void tunes_min_width_bin_dispose(GObject *object) {
+    TunesMinWidthBin *self = TUNES_MIN_WIDTH_BIN(object);
     g_clear_pointer(&self->child, gtk_widget_unparent);
-    G_OBJECT_CLASS(denchiku_min_width_bin_parent_class)->dispose(object);
+    G_OBJECT_CLASS(tunes_min_width_bin_parent_class)->dispose(object);
 }
 
-static void denchiku_min_width_bin_class_init(DenchikuMinWidthBinClass *klass) {
-    G_OBJECT_CLASS(klass)->dispose = denchiku_min_width_bin_dispose;
+static void tunes_min_width_bin_class_init(TunesMinWidthBinClass *klass) {
+    G_OBJECT_CLASS(klass)->dispose = tunes_min_width_bin_dispose;
 }
 
-static void denchiku_min_width_bin_init(DenchikuMinWidthBin *self) {
+static void tunes_min_width_bin_init(TunesMinWidthBin *self) {
     self->child = NULL;
     GtkLayoutManager *layout = gtk_custom_layout_new(NULL,
-        denchiku_min_width_bin_measure, denchiku_min_width_bin_allocate);
+        tunes_min_width_bin_measure, tunes_min_width_bin_allocate);
     gtk_widget_set_layout_manager(GTK_WIDGET(self), layout);
 }
 
 GtkWidget *ui_create_min_width_bin(GtkWidget *child) {
-    DenchikuMinWidthBin *bin = g_object_new(DENCHIKU_TYPE_MIN_WIDTH_BIN, NULL);
+    TunesMinWidthBin *bin = g_object_new(TUNES_TYPE_MIN_WIDTH_BIN, NULL);
     if (child) {
         bin->child = child;
         gtk_widget_set_parent(child, GTK_WIDGET(bin));
@@ -79,56 +79,56 @@ GtkWidget *ui_create_min_width_bin(GtkWidget *child) {
  * текстуры, поэтому в контейнере без жёстких размеров «квадрат» превращается в
  * прямоугольник, а круглый аватар — в овал. Эта обёртка сообщает ровно size×size
  * и выделяет ребёнку те же размеры. */
-#define DENCHIKU_TYPE_FIXED_SIZE_BIN (denchiku_fixed_size_bin_get_type())
-G_DECLARE_FINAL_TYPE(DenchikuFixedSizeBin, denchiku_fixed_size_bin, DENCHIKU, FIXED_SIZE_BIN, GtkWidget)
+#define TUNES_TYPE_FIXED_SIZE_BIN (tunes_fixed_size_bin_get_type())
+G_DECLARE_FINAL_TYPE(TunesFixedSizeBin, tunes_fixed_size_bin, TUNES, FIXED_SIZE_BIN, GtkWidget)
 
-struct _DenchikuFixedSizeBin {
+struct _TunesFixedSizeBin {
     GtkWidget parent_instance;
     GtkWidget *child;
     int size;
 };
 
-G_DEFINE_FINAL_TYPE(DenchikuFixedSizeBin, denchiku_fixed_size_bin, GTK_TYPE_WIDGET)
+G_DEFINE_FINAL_TYPE(TunesFixedSizeBin, tunes_fixed_size_bin, GTK_TYPE_WIDGET)
 
-static void denchiku_fixed_size_bin_measure(GtkWidget *widget, GtkOrientation orientation,
+static void tunes_fixed_size_bin_measure(GtkWidget *widget, GtkOrientation orientation,
                                             int for_size, int *minimum, int *natural,
                                             int *minimum_baseline, int *natural_baseline) {
     (void)orientation; (void)for_size;
-    DenchikuFixedSizeBin *self = DENCHIKU_FIXED_SIZE_BIN(widget);
+    TunesFixedSizeBin *self = TUNES_FIXED_SIZE_BIN(widget);
     if (minimum) *minimum = self->size;
     if (natural) *natural = self->size;
     if (minimum_baseline) *minimum_baseline = -1;
     if (natural_baseline) *natural_baseline = -1;
 }
 
-static void denchiku_fixed_size_bin_allocate(GtkWidget *widget, int width, int height, int baseline) {
+static void tunes_fixed_size_bin_allocate(GtkWidget *widget, int width, int height, int baseline) {
     (void)width; (void)height;
-    DenchikuFixedSizeBin *self = DENCHIKU_FIXED_SIZE_BIN(widget);
+    TunesFixedSizeBin *self = TUNES_FIXED_SIZE_BIN(widget);
     if (self->child) {
         gtk_widget_allocate(self->child, self->size, self->size, baseline, NULL);
     }
 }
 
-static void denchiku_fixed_size_bin_dispose(GObject *object) {
-    DenchikuFixedSizeBin *self = DENCHIKU_FIXED_SIZE_BIN(object);
+static void tunes_fixed_size_bin_dispose(GObject *object) {
+    TunesFixedSizeBin *self = TUNES_FIXED_SIZE_BIN(object);
     g_clear_pointer(&self->child, gtk_widget_unparent);
-    G_OBJECT_CLASS(denchiku_fixed_size_bin_parent_class)->dispose(object);
+    G_OBJECT_CLASS(tunes_fixed_size_bin_parent_class)->dispose(object);
 }
 
-static void denchiku_fixed_size_bin_class_init(DenchikuFixedSizeBinClass *klass) {
-    G_OBJECT_CLASS(klass)->dispose = denchiku_fixed_size_bin_dispose;
+static void tunes_fixed_size_bin_class_init(TunesFixedSizeBinClass *klass) {
+    G_OBJECT_CLASS(klass)->dispose = tunes_fixed_size_bin_dispose;
 }
 
-static void denchiku_fixed_size_bin_init(DenchikuFixedSizeBin *self) {
+static void tunes_fixed_size_bin_init(TunesFixedSizeBin *self) {
     self->child = NULL;
     self->size = 0;
     GtkLayoutManager *layout = gtk_custom_layout_new(NULL,
-        denchiku_fixed_size_bin_measure, denchiku_fixed_size_bin_allocate);
+        tunes_fixed_size_bin_measure, tunes_fixed_size_bin_allocate);
     gtk_widget_set_layout_manager(GTK_WIDGET(self), layout);
 }
 
 GtkWidget *ui_create_fixed_size_bin(GtkWidget *child, int size) {
-    DenchikuFixedSizeBin *bin = g_object_new(DENCHIKU_TYPE_FIXED_SIZE_BIN, NULL);
+    TunesFixedSizeBin *bin = g_object_new(TUNES_TYPE_FIXED_SIZE_BIN, NULL);
     bin->size = size;
     gtk_widget_set_halign(GTK_WIDGET(bin), GTK_ALIGN_CENTER);
     gtk_widget_set_valign(GTK_WIDGET(bin), GTK_ALIGN_CENTER);
@@ -153,12 +153,12 @@ void ui_theme_init(void) {
 
     GtkCssProvider *css = gtk_css_provider_new();
     gtk_css_provider_load_from_string(css,
-        "@define-color denchiku_favorite #e01b24;"
-        "@define-color denchiku_viewer_bg #000000;"
+        "@define-color tunes_favorite #e01b24;"
+        "@define-color tunes_viewer_bg #000000;"
         /* Закрашенное сердечко (трек/альбом/исполнитель в «Любимых») — красное. */
-        ".denchiku-favorite, .denchiku-favorite image { color: @denchiku_favorite; }"
+        ".tunes-favorite, .tunes-favorite image { color: @tunes_favorite; }"
         /* Цвет «эквалайзера» — акцент системы (столбики рисуются в его цвет). */
-        ".denchiku-equalizer { color: @accent_color; }");
+        ".tunes-equalizer { color: @accent_color; }");
     gtk_style_context_add_provider_for_display(gdk_display_get_default(),
                                                GTK_STYLE_PROVIDER(css),
                                                GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
@@ -169,53 +169,53 @@ void ui_theme_init(void) {
  * Три столбика разной высоты, колеблющиеся по синусоиде. Рисуется прямо в
  * snapshot (без дочерних виджетов), поэтому не дёргает раскладку. Анимация идёт
  * только пока виджет виден: тик-колбэк вешается на map и снимается на unmap —
- * скрытая строка не тратит кадры. Цвет берём из CSS (класс .denchiku-equalizer
+ * скрытая строка не тратит кадры. Цвет берём из CSS (класс .tunes-equalizer
  * → @accent_color), чтобы индикатор следовал теме и акценту системы. */
-#define DENCHIKU_TYPE_EQUALIZER (denchiku_equalizer_get_type())
-G_DECLARE_FINAL_TYPE(DenchikuEqualizer, denchiku_equalizer, DENCHIKU, EQUALIZER, GtkWidget)
+#define TUNES_TYPE_EQUALIZER (tunes_equalizer_get_type())
+G_DECLARE_FINAL_TYPE(TunesEqualizer, tunes_equalizer, TUNES, EQUALIZER, GtkWidget)
 
-struct _DenchikuEqualizer {
+struct _TunesEqualizer {
     GtkWidget parent_instance;
     guint tick_id;
     double phase;
 };
 
-G_DEFINE_FINAL_TYPE(DenchikuEqualizer, denchiku_equalizer, GTK_TYPE_WIDGET)
+G_DEFINE_FINAL_TYPE(TunesEqualizer, tunes_equalizer, GTK_TYPE_WIDGET)
 
 #define EQ_BARS   3
 #define EQ_WIDTH  14
 #define EQ_HEIGHT 14
 #define EQ_BAR_W  3.0
 
-static gboolean denchiku_equalizer_tick(GtkWidget *widget, GdkFrameClock *clock,
+static gboolean tunes_equalizer_tick(GtkWidget *widget, GdkFrameClock *clock,
                                         gpointer user_data) {
     (void)clock; (void)user_data;
-    DenchikuEqualizer *self = DENCHIKU_EQUALIZER(widget);
+    TunesEqualizer *self = TUNES_EQUALIZER(widget);
     self->phase += 0.012;
     if (self->phase > 1.0e6) self->phase = 0.0;
     gtk_widget_queue_draw(widget);
     return G_SOURCE_CONTINUE;
 }
 
-static void denchiku_equalizer_map(GtkWidget *widget) {
-    DenchikuEqualizer *self = DENCHIKU_EQUALIZER(widget);
+static void tunes_equalizer_map(GtkWidget *widget) {
+    TunesEqualizer *self = TUNES_EQUALIZER(widget);
     if (self->tick_id == 0) {
         self->tick_id = gtk_widget_add_tick_callback(
-            widget, denchiku_equalizer_tick, NULL, NULL);
+            widget, tunes_equalizer_tick, NULL, NULL);
     }
-    GTK_WIDGET_CLASS(denchiku_equalizer_parent_class)->map(widget);
+    GTK_WIDGET_CLASS(tunes_equalizer_parent_class)->map(widget);
 }
 
-static void denchiku_equalizer_unmap(GtkWidget *widget) {
-    DenchikuEqualizer *self = DENCHIKU_EQUALIZER(widget);
+static void tunes_equalizer_unmap(GtkWidget *widget) {
+    TunesEqualizer *self = TUNES_EQUALIZER(widget);
     if (self->tick_id) {
         gtk_widget_remove_tick_callback(widget, self->tick_id);
         self->tick_id = 0;
     }
-    GTK_WIDGET_CLASS(denchiku_equalizer_parent_class)->unmap(widget);
+    GTK_WIDGET_CLASS(tunes_equalizer_parent_class)->unmap(widget);
 }
 
-static void denchiku_equalizer_measure(GtkWidget *widget, GtkOrientation orientation,
+static void tunes_equalizer_measure(GtkWidget *widget, GtkOrientation orientation,
                                        int for_size, int *minimum, int *natural,
                                        int *minimum_baseline, int *natural_baseline) {
     (void)widget; (void)for_size;
@@ -233,8 +233,8 @@ static double eq_triangle(double phase) {
     return (frac < 0.5) ? frac * 2.0 : (1.0 - frac) * 2.0;
 }
 
-static void denchiku_equalizer_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
-    DenchikuEqualizer *self = DENCHIKU_EQUALIZER(widget);
+static void tunes_equalizer_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
+    TunesEqualizer *self = TUNES_EQUALIZER(widget);
 
     int w = gtk_widget_get_width(widget);
     int h = gtk_widget_get_height(widget);
@@ -258,26 +258,26 @@ static void denchiku_equalizer_snapshot(GtkWidget *widget, GtkSnapshot *snapshot
     }
 }
 
-static void denchiku_equalizer_class_init(DenchikuEqualizerClass *klass) {
+static void tunes_equalizer_class_init(TunesEqualizerClass *klass) {
     GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
-    wc->snapshot = denchiku_equalizer_snapshot;
-    wc->map = denchiku_equalizer_map;
-    wc->unmap = denchiku_equalizer_unmap;
-    wc->measure = denchiku_equalizer_measure;
+    wc->snapshot = tunes_equalizer_snapshot;
+    wc->map = tunes_equalizer_map;
+    wc->unmap = tunes_equalizer_unmap;
+    wc->measure = tunes_equalizer_measure;
 }
 
-static void denchiku_equalizer_init(DenchikuEqualizer *self) {
+static void tunes_equalizer_init(TunesEqualizer *self) {
     self->tick_id = 0;
     self->phase = 0.0;
     gtk_widget_set_halign(GTK_WIDGET(self), GTK_ALIGN_CENTER);
     gtk_widget_set_valign(GTK_WIDGET(self), GTK_ALIGN_CENTER);
     gtk_widget_set_hexpand(GTK_WIDGET(self), FALSE);
     gtk_widget_set_vexpand(GTK_WIDGET(self), FALSE);
-    gtk_widget_add_css_class(GTK_WIDGET(self), "denchiku-equalizer");
+    gtk_widget_add_css_class(GTK_WIDGET(self), "tunes-equalizer");
 }
 
 GtkWidget *ui_create_equalizer(void) {
-    return g_object_new(DENCHIKU_TYPE_EQUALIZER, NULL);
+    return g_object_new(TUNES_TYPE_EQUALIZER, NULL);
 }
 
 /* ================= плавное увеличение по наведению =================
@@ -285,10 +285,10 @@ GtkWidget *ui_create_equalizer(void) {
  * применяется только при отрисовке (snapshot), поэтому раскладка не меняется.
  * Нужна обложке шапки: клик открывает просмотр, а лёгкое увеличение подсказывает
  * интерактивность. */
-#define DENCHIKU_TYPE_HOVER_SCALE (denchiku_hover_scale_get_type())
-G_DECLARE_FINAL_TYPE(DenchikuHoverScale, denchiku_hover_scale, DENCHIKU, HOVER_SCALE, GtkWidget)
+#define TUNES_TYPE_HOVER_SCALE (tunes_hover_scale_get_type())
+G_DECLARE_FINAL_TYPE(TunesHoverScale, tunes_hover_scale, TUNES, HOVER_SCALE, GtkWidget)
 
-struct _DenchikuHoverScale {
+struct _TunesHoverScale {
     GtkWidget parent_instance;
     GtkWidget *child;
     double scale;
@@ -296,13 +296,13 @@ struct _DenchikuHoverScale {
     guint tick_id;
 };
 
-G_DEFINE_FINAL_TYPE(DenchikuHoverScale, denchiku_hover_scale, GTK_TYPE_WIDGET)
+G_DEFINE_FINAL_TYPE(TunesHoverScale, tunes_hover_scale, GTK_TYPE_WIDGET)
 
 #define HOVER_SCALE_MAX 1.05
 
 static gboolean hover_scale_tick(GtkWidget *widget, GdkFrameClock *clock, gpointer user_data) {
     (void)clock; (void)user_data;
-    DenchikuHoverScale *self = DENCHIKU_HOVER_SCALE(widget);
+    TunesHoverScale *self = TUNES_HOVER_SCALE(widget);
     double diff = self->target - self->scale;
     self->scale += diff * 0.22;
     double mag = diff < 0 ? -diff : diff;
@@ -316,7 +316,7 @@ static gboolean hover_scale_tick(GtkWidget *widget, GdkFrameClock *clock, gpoint
     return G_SOURCE_CONTINUE;
 }
 
-static void hover_scale_set_target(DenchikuHoverScale *self, double target) {
+static void hover_scale_set_target(TunesHoverScale *self, double target) {
     self->target = target;
     if (self->tick_id == 0) {
         self->tick_id = gtk_widget_add_tick_callback(GTK_WIDGET(self), hover_scale_tick,
@@ -334,10 +334,10 @@ static void on_hover_scale_leave(GtkEventControllerMotion *c, gpointer u) {
     hover_scale_set_target(u, 1.0);
 }
 
-static void denchiku_hover_scale_measure(GtkWidget *widget, GtkOrientation orientation,
+static void tunes_hover_scale_measure(GtkWidget *widget, GtkOrientation orientation,
                                          int for_size, int *minimum, int *natural,
                                          int *minimum_baseline, int *natural_baseline) {
-    DenchikuHoverScale *self = DENCHIKU_HOVER_SCALE(widget);
+    TunesHoverScale *self = TUNES_HOVER_SCALE(widget);
     if (self->child) {
         gtk_widget_measure(self->child, orientation, for_size, minimum, natural,
                            minimum_baseline, natural_baseline);
@@ -347,14 +347,14 @@ static void denchiku_hover_scale_measure(GtkWidget *widget, GtkOrientation orien
     }
 }
 
-static void denchiku_hover_scale_size_allocate(GtkWidget *widget, int width, int height,
+static void tunes_hover_scale_size_allocate(GtkWidget *widget, int width, int height,
                                                int baseline) {
-    DenchikuHoverScale *self = DENCHIKU_HOVER_SCALE(widget);
+    TunesHoverScale *self = TUNES_HOVER_SCALE(widget);
     if (self->child) gtk_widget_allocate(self->child, width, height, baseline, NULL);
 }
 
-static void denchiku_hover_scale_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
-    DenchikuHoverScale *self = DENCHIKU_HOVER_SCALE(widget);
+static void tunes_hover_scale_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
+    TunesHoverScale *self = TUNES_HOVER_SCALE(widget);
     if (!self->child) return;
     if (self->scale == 1.0) {
         gtk_widget_snapshot_child(widget, self->child, snapshot);
@@ -371,25 +371,25 @@ static void denchiku_hover_scale_snapshot(GtkWidget *widget, GtkSnapshot *snapsh
     gtk_snapshot_restore(snapshot);
 }
 
-static void denchiku_hover_scale_dispose(GObject *object) {
-    DenchikuHoverScale *self = DENCHIKU_HOVER_SCALE(object);
+static void tunes_hover_scale_dispose(GObject *object) {
+    TunesHoverScale *self = TUNES_HOVER_SCALE(object);
     if (self->tick_id) {
         gtk_widget_remove_tick_callback(GTK_WIDGET(self), self->tick_id);
         self->tick_id = 0;
     }
     g_clear_pointer(&self->child, gtk_widget_unparent);
-    G_OBJECT_CLASS(denchiku_hover_scale_parent_class)->dispose(object);
+    G_OBJECT_CLASS(tunes_hover_scale_parent_class)->dispose(object);
 }
 
-static void denchiku_hover_scale_class_init(DenchikuHoverScaleClass *klass) {
+static void tunes_hover_scale_class_init(TunesHoverScaleClass *klass) {
     GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
-    wc->measure = denchiku_hover_scale_measure;
-    wc->size_allocate = denchiku_hover_scale_size_allocate;
-    wc->snapshot = denchiku_hover_scale_snapshot;
-    G_OBJECT_CLASS(klass)->dispose = denchiku_hover_scale_dispose;
+    wc->measure = tunes_hover_scale_measure;
+    wc->size_allocate = tunes_hover_scale_size_allocate;
+    wc->snapshot = tunes_hover_scale_snapshot;
+    G_OBJECT_CLASS(klass)->dispose = tunes_hover_scale_dispose;
 }
 
-static void denchiku_hover_scale_init(DenchikuHoverScale *self) {
+static void tunes_hover_scale_init(TunesHoverScale *self) {
     self->child = NULL;
     self->scale = 1.0;
     self->target = 1.0;
@@ -401,7 +401,7 @@ static void denchiku_hover_scale_init(DenchikuHoverScale *self) {
 }
 
 GtkWidget *ui_create_hover_scale(GtkWidget *child) {
-    DenchikuHoverScale *self = g_object_new(DENCHIKU_TYPE_HOVER_SCALE, NULL);
+    TunesHoverScale *self = g_object_new(TUNES_TYPE_HOVER_SCALE, NULL);
     self->child = child;
     gtk_widget_set_parent(child, GTK_WIDGET(self));
     return GTK_WIDGET(self);
@@ -631,8 +631,8 @@ GtkWidget *ui_content_header_title(GtkWidget *header_bar, const char *title) {
 
     gtk_box_append(GTK_BOX(box), title_lbl);
     gtk_box_append(GTK_BOX(box), count_lbl);
-    g_object_set_data(G_OBJECT(box), "denchiku-title-label", title_lbl);
-    g_object_set_data(G_OBJECT(box), "denchiku-count-label", count_lbl);
+    g_object_set_data(G_OBJECT(box), "tunes-title-label", title_lbl);
+    g_object_set_data(G_OBJECT(box), "tunes-count-label", count_lbl);
 
     adw_header_bar_set_title_widget(ADW_HEADER_BAR(header_bar), box);
     return box;
@@ -640,8 +640,8 @@ GtkWidget *ui_content_header_title(GtkWidget *header_bar, const char *title) {
 
 void ui_content_header_set_count(GtkWidget *title_widget, const char *title, guint count) {
     if (!title_widget) return;
-    GtkWidget *title_lbl = g_object_get_data(G_OBJECT(title_widget), "denchiku-title-label");
-    GtkWidget *count_lbl = g_object_get_data(G_OBJECT(title_widget), "denchiku-count-label");
+    GtkWidget *title_lbl = g_object_get_data(G_OBJECT(title_widget), "tunes-title-label");
+    GtkWidget *count_lbl = g_object_get_data(G_OBJECT(title_widget), "tunes-count-label");
     if (title_lbl && title) gtk_label_set_text(GTK_LABEL(title_lbl), title);
     if (count_lbl) {
         if (count > 0) {
@@ -991,7 +991,7 @@ static void ensure_round_cover_css(void) {
 
     GtkCssProvider *css = gtk_css_provider_new();
     gtk_css_provider_load_from_string(css,
-        ".denchiku-round-cover { border-radius: 9999px; }");
+        ".tunes-round-cover { border-radius: 9999px; }");
     gtk_style_context_add_provider_for_display(gdk_display_get_default(),
                                                GTK_STYLE_PROVIDER(css),
                                                GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
@@ -1009,7 +1009,7 @@ static void ensure_cover_frame_css(void) {
 
     GtkCssProvider *css = gtk_css_provider_new();
     gtk_css_provider_load_from_string(css,
-        ".denchiku-cover { border: none; padding: 0; }");
+        ".tunes-cover { border: none; padding: 0; }");
     gtk_style_context_add_provider_for_display(gdk_display_get_default(),
                                                GTK_STYLE_PROVIDER(css),
                                                GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
@@ -1026,7 +1026,7 @@ static void ensure_cover_radius_css(int radius) {
     if (g_hash_table_contains(registered, GINT_TO_POINTER(radius))) return;
     g_hash_table_add(registered, GINT_TO_POINTER(radius));
 
-    char *rule = g_strdup_printf(".denchiku-cover-r%d { border-radius: %dpx; }",
+    char *rule = g_strdup_printf(".tunes-cover-r%d { border-radius: %dpx; }",
                                  radius, radius);
     GtkCssProvider *css = gtk_css_provider_new();
     gtk_css_provider_load_from_string(css, rule);
@@ -1042,7 +1042,7 @@ static GtkWidget *create_cover_widget(const char *cover_path, int size, gboolean
     ensure_cover_frame_css();
 
     GtkWidget *frame = gtk_frame_new(NULL);
-    gtk_widget_add_css_class(frame, "denchiku-cover");
+    gtk_widget_add_css_class(frame, "tunes-cover");
     gtk_widget_set_size_request(frame, size, size);
     gtk_widget_set_halign(frame, GTK_ALIGN_CENTER);
     gtk_widget_set_valign(frame, GTK_ALIGN_CENTER);
@@ -1055,7 +1055,7 @@ static GtkWidget *create_cover_widget(const char *cover_path, int size, gboolean
         int radius = CLAMP(size / 8, 4, 12);
         ensure_cover_radius_css(radius);
         char cls[32];
-        g_snprintf(cls, sizeof cls, "denchiku-cover-r%d", radius);
+        g_snprintf(cls, sizeof cls, "tunes-cover-r%d", radius);
         gtk_widget_add_css_class(frame, cls);
     }
 
@@ -1099,7 +1099,7 @@ GtkWidget *ui_create_cover_widget(const char *cover_path, int size) {
 void ui_make_cover_round(GtkWidget *widget) {
     if (!widget) return;
     ensure_round_cover_css();
-    gtk_widget_add_css_class(widget, "denchiku-round-cover");
+    gtk_widget_add_css_class(widget, "tunes-round-cover");
 }
 
 GtkWidget *ui_create_round_cover_widget(const char *cover_path, int size) {

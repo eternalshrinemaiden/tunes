@@ -6,7 +6,7 @@ on:
 
 jobs:
   build:
-    name: denchiku.exe (x86_64)
+    name: tunes.exe (x86_64)
     runs-on: windows-latest
 
     defaults:
@@ -50,12 +50,12 @@ jobs:
       - name: Архив
         run: |
           cd dist
-          zip -r -9 ../denchiku-windows-x86_64.zip denchiku
+          zip -r -9 ../tunes-windows-x86_64.zip tunes
 
       - name: Выгрузка артефакта
         uses: actions/upload-artifact@v4
         with:
-          name: denchiku-windows-x86_64
-          path: denchiku-windows-x86_64.zip
+          name: tunes-windows-x86_64
+          path: tunes-windows-x86_64.zip
           if-no-files-found: error
           compression-level: 0

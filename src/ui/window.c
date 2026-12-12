@@ -1,3 +1,5 @@
+#include "config.h"
+
 #include "window.h"
 #include "album_detail_page.h"
 #include "library_view.h"
@@ -387,7 +389,7 @@ static void on_about_action(GSimpleAction *action, GVariant *param, gpointer use
     GtkWidget *win = GTK_WIDGET(user_data);
 
     AdwDialog *about = adw_about_dialog_new();
-    adw_about_dialog_set_application_name(ADW_ABOUT_DIALOG(about), "Denchiku");
+    adw_about_dialog_set_application_name(ADW_ABOUT_DIALOG(about), "Tunes");
     adw_about_dialog_set_application_icon(ADW_ABOUT_DIALOG(about), "folder-music-symbolic");
     adw_about_dialog_set_version(ADW_ABOUT_DIALOG(about), APP_VERSION);
     adw_about_dialog_set_comments(ADW_ABOUT_DIALOG(about),
@@ -856,7 +858,7 @@ GtkWidget *main_window_new(AdwApplication *app, Player *player) {
     gtk_list_box_append(ws->sidebar_list, row_albums);
     gtk_list_box_append(ws->sidebar_list,
                         ui_create_sidebar_row("favorite-albums", _("Любимые альбомы"),
-                                              "denchiku-heart-filled-symbolic"));
+                                              "tunes-heart-filled-symbolic"));
 
     /* Раздел «Артисты». */
     gtk_list_box_append(ws->sidebar_list,
@@ -867,7 +869,7 @@ GtkWidget *main_window_new(AdwApplication *app, Player *player) {
                                               "system-users-symbolic"));
     gtk_list_box_append(ws->sidebar_list,
                         ui_create_sidebar_row("favorite-artists", _("Любимые артисты"),
-                                              "denchiku-heart-filled-symbolic"));
+                                              "tunes-heart-filled-symbolic"));
 
     /* Раздел «Другое». */
     gtk_list_box_append(ws->sidebar_list,

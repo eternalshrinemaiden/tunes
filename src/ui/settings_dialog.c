@@ -331,7 +331,7 @@ static void on_pick_app_clicked(GtkButton *btn, gpointer data) {
 }
 
 /* Секция «Теги»: выбор приложения, которым открываются файлы для правки тегов.
- * Denchiku сам теги не меняет. */
+ * Tunes сам теги не меняет. */
 static void build_tag_editor_section(AdwPreferencesPage *page, GtkWindow *parent) {
     TagEditorSection *sec = g_new0(TagEditorSection, 1);
     sec->parent = parent;
@@ -483,7 +483,7 @@ static void build_folders_section(AdwPreferencesPage *page, GtkWindow *parent,
     fs->group = ADW_PREFERENCES_GROUP(adw_preferences_group_new());
     adw_preferences_group_set_title(fs->group, _("Папки медиатеки"));
     adw_preferences_group_set_description(fs->group,
-        _("Папки, в которых Denchiku ищет музыку. По умолчанию — системная "
+        _("Папки, в которых Tunes ищет музыку. По умолчанию — системная "
         "папка «Музыка»; можно добавить свои."));
     adw_preferences_page_add(page, fs->group);
 

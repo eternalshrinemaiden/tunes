@@ -15,10 +15,10 @@ static void ensure_queue_css(void) {
 
     GtkCssProvider *css = gtk_css_provider_new();
     gtk_css_provider_load_from_string(css,
-        ".denchiku-queue,"
-        ".denchiku-queue viewport,"
-        ".denchiku-queue columnview,"
-        ".denchiku-queue listview { background: none; }");
+        ".tunes-queue,"
+        ".tunes-queue viewport,"
+        ".tunes-queue columnview,"
+        ".tunes-queue listview { background: none; }");
     gtk_style_context_add_provider_for_display(gdk_display_get_default(),
                                                GTK_STYLE_PROVIDER(css),
                                                GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
@@ -82,7 +82,7 @@ QueueView *queue_view_new(Player *player, gboolean embedded) {
         .user_data = qv,
     };
     qv->list = track_list_new(player, &cfg);
-    gtk_widget_add_css_class(track_list_get_widget(qv->list), "denchiku-queue");
+    gtk_widget_add_css_class(track_list_get_widget(qv->list), "tunes-queue");
 
     AdwHeaderBar *hb = ADW_HEADER_BAR(adw_header_bar_new());
     adw_header_bar_set_show_start_title_buttons(hb, FALSE);

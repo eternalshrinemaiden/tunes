@@ -15,7 +15,7 @@ typedef struct {
 } Playlist;
 
 /* Сканирует папку «Музыка» (рекурсивно) и собственную папку данных
- * (~/.local/share/denchiku/playlists), гарантируя существование «Любимых треков».
+ * (~/.local/share/tunes/playlists), гарантируя существование «Любимых треков».
  * Возвращает GPtrArray<Playlist*> (владеет элементами). */
 GPtrArray *playlist_scan_all(void);
 
