@@ -120,6 +120,7 @@ sources = files(
   'src/ui/view_queue.c',
   'src/ui/bar_player.c',
   'src/ui/dialog_settings.c',
+  'src/ui/sidebar.c',
   'src/ui/window.c',
 )
 

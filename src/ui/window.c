@@ -18,6 +18,7 @@
 #include "menu_track.h"
 #include "ui_helpers.h"
 #include "menu_viewcontrols.h"
+#include "sidebar.h"
 #include "watcher.h"
 
 #include <glib/gi18n.h>
@@ -34,9 +35,8 @@ typedef struct {
     AdwOverlaySplitView *split_view;
     AdwOverlaySplitView *queue_split_view;
     GtkStack *content_stack;
-    GtkListBox *sidebar_list;
+    Sidebar *sidebar;
 
-    GtkSpinner *scan_spinner;
     GSimpleAction *refresh_action;
 
     GtkWidget *window;
@@ -57,6 +57,7 @@ typedef struct {
 } WindowState;
 
 static void window_state_free(WindowState *ws) {
+    sidebar_free(ws->sidebar);
     view_library_free(ws->view_library);
     tab_playlist_free(ws->tab_playlist);
     tab_search_free(ws->tab_search);
@@ -163,8 +164,7 @@ void main_window_set_tracks(GtkWidget *window, GPtrArray *tracks) {
 
 void main_window_set_scanning(GtkWidget *window, gboolean scanning) {
     WindowState *ws = g_object_get_data(G_OBJECT(window), "window-state");
-    gtk_widget_set_visible(GTK_WIDGET(ws->scan_spinner), scanning);
-    gtk_spinner_set_spinning(ws->scan_spinner, scanning);
+    sidebar_set_scanning(ws->sidebar, scanning);
     if (ws->refresh_action) {
         g_simple_action_set_enabled(ws->refresh_action, !scanning);
     }
@@ -405,19 +405,6 @@ static void on_about_action(GSimpleAction *action, GVariant *param, gpointer use
     adw_dialog_present(about, win);
 }
 
-/* Программно выбираем строку сайдбара по id раздела: подсветка и содержимое
- * стека синхронизируются через row-selected. */
-static void select_sidebar_page(WindowState *ws, const char *page_id) {
-    for (GtkWidget *row = gtk_widget_get_first_child(GTK_WIDGET(ws->sidebar_list));
-         row != NULL; row = gtk_widget_get_next_sibling(row)) {
-        if (!GTK_IS_LIST_BOX_ROW(row)) continue;
-        if (g_strcmp0(g_object_get_data(G_OBJECT(row), "page-id"), page_id) == 0) {
-            gtk_list_box_select_row(ws->sidebar_list, GTK_LIST_BOX_ROW(row));
-            return;
-        }
-    }
-}
-
 /* ===== поиск по медиатеке ===== */
 
 /* Открывает страницу поиска: запоминаем текущий раздел (для «назад»), снимаем
@@ -432,12 +419,12 @@ static void window_open_search(WindowState *ws) {
          * их, а первая такая строка — «Любимые треки». */
         g_free(ws->playlist_before_search);
         ws->playlist_before_search = NULL;
-        GtkListBoxRow *sel = gtk_list_box_get_selected_row(ws->sidebar_list);
+        GtkListBoxRow *sel = sidebar_get_selected_row(ws->sidebar);
         if (sel) {
             const char *path = g_object_get_data(G_OBJECT(sel), "playlist-path");
             if (path && *path) ws->playlist_before_search = g_strdup(path);
         }
-        gtk_list_box_unselect_all(ws->sidebar_list);
+        sidebar_unselect(ws->sidebar);
         gtk_stack_set_visible_child_name(ws->content_stack, "search");
         if (adw_overlay_split_view_get_collapsed(ws->split_view))
             adw_overlay_split_view_set_show_sidebar(ws->split_view, FALSE);
@@ -445,10 +432,9 @@ static void window_open_search(WindowState *ws) {
     tab_search_activate(ws->tab_search, NULL);
 }
 
-static void on_search_button_clicked(GtkButton *btn, gpointer user_data) {
-    (void)btn;
-    WindowState *ws = user_data;
-    window_open_search(ws);
+/* Кнопка поиска в шапке сайдбара. */
+static void on_sidebar_search(gpointer user_data) {
+    window_open_search(user_data);
 }
 
 static void on_search_action(GSimpleAction *action, GVariant *param, gpointer user_data) {
@@ -466,19 +452,16 @@ static void on_search_close(gpointer user_data) {
     /* Для плейлистов восстанавливаем именно прежний: выбор раздела по page-id
      * «playlists» выделил бы первую строку с этим id, а ей идут «Любимые треки». */
     if (g_strcmp0(target, "playlists") == 0 && ws->playlist_before_search) {
-        for (GtkWidget *row = gtk_widget_get_first_child(GTK_WIDGET(ws->sidebar_list));
-             row != NULL; row = gtk_widget_get_next_sibling(row)) {
-            if (!GTK_IS_LIST_BOX_ROW(row)) continue;
-            const char *path = g_object_get_data(G_OBJECT(row), "playlist-path");
-            if (g_strcmp0(path, ws->playlist_before_search) == 0) {
-                gtk_list_box_select_row(ws->sidebar_list, GTK_LIST_BOX_ROW(row));
-                gtk_stack_set_visible_child_name(ws->content_stack, "playlists");
-                return;
-            }
+        GtkListBoxRow *row = sidebar_find_playlist_row(ws->sidebar,
+                                                       ws->playlist_before_search);
+        if (row) {
+            gtk_list_box_select_row(sidebar_get_list(ws->sidebar), row);
+            gtk_stack_set_visible_child_name(ws->content_stack, "playlists");
+            return;
         }
     }
 
-    select_sidebar_page(ws, target);
+    sidebar_select_page(ws->sidebar, target);
     gtk_stack_set_visible_child_name(ws->content_stack, target);
     view_library_activate_section(ws->view_library, target);
 }
@@ -487,18 +470,17 @@ static void on_search_close(gpointer user_data) {
 static void on_search_open_genre(const char *genre, gpointer user_data) {
     WindowState *ws = user_data;
     if (!genre || !*genre) return;
-    select_sidebar_page(ws, "genres");
+    sidebar_select_page(ws->sidebar, "genres");
     gtk_stack_set_visible_child_name(ws->content_stack, "genres");
     view_library_activate_section(ws->view_library, "genres");
     view_library_select_genre(ws->view_library, genre);
 }
 
-static void on_sidebar_row_selected(GtkListBox *box, GtkListBoxRow *row, gpointer user_data) {
-    (void)box;
-    if (!row) return;
-
+/* Строка списка выбрана. Сайдбар присылает page_id строки; конкретный
+ * плейлист различаем по playlist-path. */
+static void on_sidebar_row_selected(const char *page_id, GtkListBoxRow *row,
+                                    gpointer user_data) {
     WindowState *ws = user_data;
-    const char *page_id = g_object_get_data(G_OBJECT(row), "page-id");
 
     if (page_id) {
         gtk_stack_set_visible_child_name(ws->content_stack, page_id);
@@ -560,7 +542,7 @@ static void on_album_open_genre(const char *genre, gpointer user_data) {
     WindowState *ws = user_data;
     if (!genre || !*genre) return;
 
-    select_sidebar_page(ws, "genres");
+    sidebar_select_page(ws->sidebar, "genres");
     gtk_stack_set_visible_child_name(ws->content_stack, "genres");
     view_library_activate_section(ws->view_library, "genres");
     view_library_select_genre(ws->view_library, genre);
@@ -649,37 +631,9 @@ static void on_toggle_playlist(const char *path, const char *uri, gpointer user_
     adw_dialog_present(dialog, ws->window);
 }
 
-static void on_create_playlist_clicked(GtkButton *btn, gpointer user_data) {
-    (void)btn;
+static void on_sidebar_create_playlist(gpointer user_data) {
     WindowState *ws = user_data;
     tab_playlist_create_dialog(ws->tab_playlist, ws->window);
-}
-
-static GtkWidget *create_primary_menu_button(void) {
-    GMenu *menu = g_menu_new();
-
-    GMenu *section_lib = g_menu_new();
-    g_menu_append(section_lib, _("Поиск"), "win.search");
-    g_menu_append(section_lib, _("Обновить медиатеку"), "win.refresh");
-    g_menu_append_section(menu, NULL, G_MENU_MODEL(section_lib));
-
-    GMenu *section_app = g_menu_new();
-    g_menu_append(section_app, _("Настройки"), "win.settings");
-    g_menu_append(section_app, _("Комбинации клавиш"), "win.shortcuts");
-    g_menu_append(section_app, _("О приложении"), "win.about");
-    g_menu_append_section(menu, NULL, G_MENU_MODEL(section_app));
-
-    GtkWidget *menu_btn = gtk_menu_button_new();
-    gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(menu_btn), "open-menu-symbolic");
-    gtk_widget_set_tooltip_text(menu_btn, _("Главное меню"));
-    gtk_menu_button_set_menu_model(GTK_MENU_BUTTON(menu_btn), G_MENU_MODEL(menu));
-    gtk_menu_button_set_primary(GTK_MENU_BUTTON(menu_btn), TRUE);
-
-    g_object_unref(section_lib);
-    g_object_unref(section_app);
-    g_object_unref(menu);
-
-    return menu_btn;
 }
 
 static void on_mobile_breakpoint_apply(AdwBreakpoint *bp, gpointer user_data) {
@@ -832,102 +786,24 @@ GtkWidget *main_window_new(AdwApplication *app, Player *player) {
     adw_application_window_add_breakpoint(win, bp);
 
     /* ================= 1. БОКОВАЯ ПАНЕЛЬ ("Музыка") ================= */
-    AdwToolbarView *sidebar_tv = ADW_TOOLBAR_VIEW(adw_toolbar_view_new());
-    AdwHeaderBar *sidebar_hb = ADW_HEADER_BAR(adw_header_bar_new());
-    adw_header_bar_set_show_end_title_buttons(sidebar_hb, FALSE);
-    adw_header_bar_set_title_widget(sidebar_hb, GTK_WIDGET(adw_window_title_new(_("Музыка"), NULL)));
+    SidebarCallbacks sidebar_cbs = {
+        .on_search = on_sidebar_search,
+        .on_create_playlist = on_sidebar_create_playlist,
+        .on_row_selected = on_sidebar_row_selected,
+    };
+    ws->sidebar = sidebar_new(&sidebar_cbs, ws);
+    adw_overlay_split_view_set_sidebar(ws->split_view,
+                                       sidebar_get_widget(ws->sidebar));
 
-    /* Кнопка поиска — слева от заголовка «Музыка». */
-    GtkWidget *search_btn = gtk_button_new_from_icon_name("system-search-symbolic");
-    gtk_widget_add_css_class(search_btn, "flat");
-    gtk_widget_set_tooltip_text(search_btn, _("Поиск (Ctrl+F)"));
-    g_signal_connect(search_btn, "clicked", G_CALLBACK(on_search_button_clicked), ws);
-    adw_header_bar_pack_start(sidebar_hb, search_btn);
-
-    adw_header_bar_pack_end(sidebar_hb, create_primary_menu_button());
-
-    GtkWidget *spinner = gtk_spinner_new();
-    ws->scan_spinner = GTK_SPINNER(spinner);
-    adw_header_bar_pack_end(sidebar_hb, spinner);
-
-    adw_toolbar_view_add_top_bar(sidebar_tv, GTK_WIDGET(sidebar_hb));
-
-    GtkWidget *sidebar_scroll = gtk_scrolled_window_new();
-    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sidebar_scroll),
-                                   GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-    ws->sidebar_list = GTK_LIST_BOX(gtk_list_box_new());
-    gtk_widget_add_css_class(GTK_WIDGET(ws->sidebar_list), "navigation-sidebar");
-
-    /* Раздел «Обзор»: подборки релизов всей медиатеки. */
-    gtk_list_box_append(ws->sidebar_list,
-                        ui_create_sidebar_section_header(_("Обзор"), NULL));
-    gtk_list_box_append(ws->sidebar_list,
-                        ui_create_sidebar_row("recently-added", _("Недавно добавленные"),
-                                              "document-open-recent-symbolic"));
-    gtk_list_box_append(ws->sidebar_list,
-                        ui_create_sidebar_row("new-releases", _("Новые релизы"),
-                                              "starred-symbolic"));
-
-    /* Раздел «Альбомы». */
-    gtk_list_box_append(ws->sidebar_list,
-                        ui_create_sidebar_section_header(_("Альбомы"), NULL));
-    GtkWidget *row_albums = ui_create_sidebar_row("albums", _("Все альбомы"), "media-optical-symbolic");
-    gtk_list_box_append(ws->sidebar_list, row_albums);
-    gtk_list_box_append(ws->sidebar_list,
-                        ui_create_sidebar_row("favorite-albums", _("Любимые альбомы"),
-                                              "tunes-heart-filled-symbolic"));
-
-    /* Раздел «Артисты». */
-    gtk_list_box_append(ws->sidebar_list,
-                        ui_create_sidebar_section_header(_("Артисты"), NULL));
-    gtk_list_box_append(ws->sidebar_list, ui_create_sidebar_row("artists", _("Все артисты"), "system-users-symbolic"));
-    gtk_list_box_append(ws->sidebar_list,
-                        ui_create_sidebar_row("album-artists", _("Артисты альбомов"),
-                                              "system-users-symbolic"));
-    gtk_list_box_append(ws->sidebar_list,
-                        ui_create_sidebar_row("favorite-artists", _("Любимые артисты"),
-                                              "tunes-heart-filled-symbolic"));
-
-    /* Раздел «Другое». */
-    gtk_list_box_append(ws->sidebar_list,
-                        ui_create_sidebar_section_header(_("Другое"), NULL));
-    gtk_list_box_append(ws->sidebar_list, ui_create_sidebar_row("genres", _("Жанры"), "tag-symbolic"));
-
-    /* Раздел «Треки»: «Все треки», «Синглы» и «Любимые треки» (строку «Любимых»
-     * вставляет раздел плейлистов прямо под подзаголовком «Треки», выше
-     * «Плейлистов»). */
-    gtk_list_box_append(ws->sidebar_list,
-                        ui_create_sidebar_section_header(_("Треки"), NULL));
-    gtk_list_box_append(ws->sidebar_list, ui_create_sidebar_row("tracks", _("Все треки"), "folder-music-symbolic"));
-    gtk_list_box_append(ws->sidebar_list, ui_create_sidebar_row("singles", _("Синглы"), "audio-x-generic-symbolic"));
-
-    /* Раздел «Плейлисты» с кнопкой создания справа. Роль строки-подзаголовка
-     * отмечена в данных, чтобы раздел плейлистов знал, куда вставлять строки. */
-    GtkWidget *create_btn = gtk_button_new_from_icon_name("list-add-symbolic");
-    gtk_widget_add_css_class(create_btn, "flat");
-    gtk_widget_set_valign(create_btn, GTK_ALIGN_CENTER);
-    gtk_widget_set_tooltip_text(create_btn, _("Создать плейлист"));
-    g_signal_connect(create_btn, "clicked", G_CALLBACK(on_create_playlist_clicked), ws);
-    GtkWidget *playlists_header = ui_create_sidebar_section_header(_("Плейлисты"), create_btn);
-    g_object_set_data(G_OBJECT(playlists_header), "sidebar-role", "playlists-header");
-    gtk_list_box_append(ws->sidebar_list, playlists_header);
-
-g_signal_connect(ws->sidebar_list, "row-selected", G_CALLBACK(on_sidebar_row_selected), ws);
-menu_track_set_open_album_cb(on_track_open_album, ws);
-menu_track_set_open_artist_cb(on_track_open_artist, ws);
-menu_track_set_show_info_cb(on_track_show_info, ws);
-/* Карточки «другие альбомы» и ссылки на исполнителей на странице альбома ведут
- * туда же, куда соответствующие пункты меню трека. */
-view_album_details_set_open_album_cb(on_track_open_album, ws);
-view_album_details_set_open_artist_cb(on_track_open_artist, ws);
-view_album_details_set_open_genre_cb(on_album_open_genre, ws);
-view_album_details_set_edit_tags_cb(on_album_edit_tags, ws);
-gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sidebar_scroll), GTK_WIDGET(ws->sidebar_list));
-gtk_widget_set_vexpand(sidebar_scroll, TRUE);
-
-adw_toolbar_view_set_content(sidebar_tv, sidebar_scroll);
-AdwNavigationPage *sidebar_page = adw_navigation_page_new(GTK_WIDGET(sidebar_tv), _("Музыка"));
-adw_overlay_split_view_set_sidebar(ws->split_view, GTK_WIDGET(sidebar_page));
+    menu_track_set_open_album_cb(on_track_open_album, ws);
+    menu_track_set_open_artist_cb(on_track_open_artist, ws);
+    menu_track_set_show_info_cb(on_track_show_info, ws);
+    /* Карточки «другие альбомы» и ссылки на исполнителей на странице альбома
+     * ведут туда же, куда соответствующие пункты меню трека. */
+    view_album_details_set_open_album_cb(on_track_open_album, ws);
+    view_album_details_set_open_artist_cb(on_track_open_artist, ws);
+    view_album_details_set_open_genre_cb(on_album_open_genre, ws);
+    view_album_details_set_edit_tags_cb(on_album_edit_tags, ws);
 /* ================= 2. ОСНОВНАЯ ОБЛАСТЬ КОНТЕНТА ================= */
 ws->content_stack = GTK_STACK(gtk_stack_new());
 gtk_stack_set_transition_type(ws->content_stack, GTK_STACK_TRANSITION_TYPE_CROSSFADE);
@@ -950,7 +826,8 @@ gtk_stack_set_transition_type(ws->content_stack, GTK_STACK_TRANSITION_TYPE_CROSS
                                    ws->state->view_sort_desc);
         }
     }
-ws->tab_playlist = tab_playlist_new(player, ws->split_view, ws->sidebar_list,
+ws->tab_playlist = tab_playlist_new(player, ws->split_view,
+                                        sidebar_get_list(ws->sidebar),
                                         ws->content_stack);
 menu_track_set_playlist_cbs(on_is_favorite, on_toggle_favorite, on_list_playlists,
                             on_playlist_has, on_toggle_playlist, ws);
@@ -1045,7 +922,7 @@ adw_application_window_set_content(win, root_overlay);
  * Ширину 360 сохраняем (значение по умолчанию у AdwApplicationWindow). */
 gtk_widget_set_size_request(GTK_WIDGET(win), 360, 400);
 
-gtk_list_box_select_row(ws->sidebar_list, GTK_LIST_BOX_ROW(row_albums));
+sidebar_select_page(ws->sidebar, "albums");
 player_set_state_changed_cb(player, on_player_updated, ws);
 
 g_signal_connect(win, "close-request", G_CALLBACK(on_window_close_request), ws);

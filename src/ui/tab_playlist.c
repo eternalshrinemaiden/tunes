@@ -265,14 +265,14 @@ static void clear_playlist_rows(TabPlaylist *pv) {
     }
 }
 
-/* Индекс подзаголовка «Плейлисты» в боковой панели (-1, если его нет): по нему
- * «Любимые треки» вставляются выше, а остальные плейлисты — ниже. */
-static int find_playlists_header_index(GtkListBox *list) {
+/* Индекс подзаголовка раздела в боковой панели (-1, если его нет). По нему
+ * «Любимые треки» вставляются первыми в «Любимом», а строки плейлистов
+ * добавляются под заголовком «Плейлисты». */
+static int find_section_header_index(GtkListBox *list, const char *role) {
     GtkWidget *child = gtk_widget_get_first_child(GTK_WIDGET(list));
     int idx = 0;
     while (child) {
-        if (g_strcmp0(g_object_get_data(G_OBJECT(child), "sidebar-role"),
-                      "playlists-header") == 0) {
+        if (g_strcmp0(g_object_get_data(G_OBJECT(child), "sidebar-role"), role) == 0) {
             return idx;
         }
         child = gtk_widget_get_next_sibling(child);
@@ -284,19 +284,20 @@ static int find_playlists_header_index(GtkListBox *list) {
 static void rebuild_sidebar(TabPlaylist *pv) {
     clear_playlist_rows(pv);
 
-    int header_index = find_playlists_header_index(pv->sidebar_list);
+    int favorites_index = find_section_header_index(pv->sidebar_list, "favorites-header");
     Playlist *fav = playlist_find_favorite(pv->playlists);
 
-    /* «Любимые треки» относятся к разделу «Треки» и стоят выше подзаголовка
-     * «Плейлисты». */
+    /* «Любимые треки» — первый пункт раздела «Любимое»: плейлист на диске
+     * появляется после фонового сканирования, поэтому строку добавляем здесь,
+     * сразу под заголовком, выше «Альбомов» и «Исполнителей». */
     if (fav) {
-        GtkWidget *row = ui_create_sidebar_row("playlists", fav->name,
+        GtkWidget *row = ui_create_sidebar_row("playlists", _("Треки"),
                                                "emote-love-symbolic");
         g_object_set_data(G_OBJECT(row), "playlist-row", GINT_TO_POINTER(1));
         g_object_set_data_full(G_OBJECT(row), "playlist-path",
                                g_strdup(fav->path), g_free);
-        if (header_index >= 0) {
-            gtk_list_box_insert(pv->sidebar_list, row, header_index);
+        if (favorites_index >= 0) {
+            gtk_list_box_insert(pv->sidebar_list, row, favorites_index + 1);
         } else {
             gtk_list_box_append(pv->sidebar_list, row);
         }
