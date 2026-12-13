@@ -364,6 +364,20 @@ static void ensure_discog_css(void) {
          * цвету делает подсветку плавной. */
         ".discog-host {"
         "  background-color: @card_bg_color;"
+        /* Лёгкая тень карточки, как у .boxed-list на странице альбома. Группа
+         * релиза — это несколько строк GtkListView, поэтому тень собираем по
+         * строкам: боковые части на всех строках, верхнюю — только на первой,
+         * нижнюю — только на последней.
+         * У всех размытых теней spread по модулю больше blur, поэтому тень не
+         * выходит за пределы своей строки и не залезает на разделители соседних
+         * строк (смещение даёт нужный боковой/нижний выступ). */
+        "  box-shadow:"
+        "    1px 0 0 RGB(0 0 6 / 3%),"
+        "    -1px 0 0 RGB(0 0 6 / 3%),"
+        "    5px 0 4px -5px RGB(0 0 6 / 7%),"
+        "    -5px 0 4px -5px RGB(0 0 6 / 7%),"
+        "    10px 0 9px -10px RGB(0 0 6 / 4%),"
+        "    -10px 0 9px -10px RGB(0 0 6 / 4%);"
         "  transition-property: background-color;"
         "  transition-duration: 150ms;"
         "  transition-timing-function: ease;"
@@ -375,22 +389,64 @@ static void ensure_discog_css(void) {
         ".discog-sep-host:active { background-color: @card_bg_color; }"
         /* Играющий трек подсвечивается акцентным цветом текста (класс accent,
          * как на странице альбома), без заливки фона. */
-        /* Разделители между строками внутри карточки прозрачные. */
-        ".discog-host:not(.discog-last) { border-bottom: 1px solid transparent; }"
+        /* Разделитель между строками внутри карточки — тонкая 1px-линия, как у
+         * .boxed-list на странице альбома. Adwaita по умолчанию даёт строкам
+         * listview отступ 2px, из-за которого между карточками треков возникал
+         * «толстый» зазор: обнуляем его, чтобы фоны карточек сомкнулись, а
+         * разделитель рисовала граница. */
+        ".discog-scroll listview > row { padding: 0; }"
+        ".discog-host:not(.discog-last) { border-bottom: 1px solid @card_shade_color; }"
         ".discog-host.discog-first {"
         "  border-top-left-radius: 12px;"
         "  border-top-right-radius: 12px;"
+        "  box-shadow:"
+        "    1px 0 0 RGB(0 0 6 / 3%),"
+        "    -1px 0 0 RGB(0 0 6 / 3%),"
+        "    0 -1px 0 RGB(0 0 6 / 3%),"
+        "    5px 0 4px -5px RGB(0 0 6 / 7%),"
+        "    -5px 0 4px -5px RGB(0 0 6 / 7%),"
+        "    10px 0 9px -10px RGB(0 0 6 / 4%),"
+        "    -10px 0 9px -10px RGB(0 0 6 / 4%);"
         "}"
         ".discog-host.discog-last {"
         "  border-bottom-left-radius: 12px;"
         "  border-bottom-right-radius: 12px;"
+        "  box-shadow:"
+        "    1px 0 0 RGB(0 0 6 / 3%),"
+        "    -1px 0 0 RGB(0 0 6 / 3%),"
+        "    0 1px 0 RGB(0 0 6 / 3%),"
+        "    5px 0 4px -5px RGB(0 0 6 / 7%),"
+        "    -5px 0 4px -5px RGB(0 0 6 / 7%),"
+        "    10px 0 9px -10px RGB(0 0 6 / 4%),"
+        "    -10px 0 9px -10px RGB(0 0 6 / 4%),"
+        "    0 6px 5px -6px RGB(0 0 6 / 7%),"
+        "    0 11px 9px -11px RGB(0 0 6 / 4%);"
+        "}"
+        /* Одиночная карточка (сингл): верхняя и нижняя части сразу. */
+        ".discog-host.discog-first.discog-last {"
+        "  box-shadow:"
+        "    1px 0 0 RGB(0 0 6 / 3%),"
+        "    -1px 0 0 RGB(0 0 6 / 3%),"
+        "    0 -1px 0 RGB(0 0 6 / 3%),"
+        "    0 1px 0 RGB(0 0 6 / 3%),"
+        "    5px 0 4px -5px RGB(0 0 6 / 7%),"
+        "    -5px 0 4px -5px RGB(0 0 6 / 7%),"
+        "    10px 0 9px -10px RGB(0 0 6 / 4%),"
+        "    -10px 0 9px -10px RGB(0 0 6 / 4%),"
+        "    0 6px 5px -6px RGB(0 0 6 / 7%),"
+        "    0 11px 9px -11px RGB(0 0 6 / 4%);"
         "}"
         ".discog-card { padding: 8px 12px; }"
         /* Фон области прокрутки делаем прозрачным, чтобы он совпадал с фоном
-         * страницы (как в очереди, см. view_queue.c). */
+         * страницы (как в очереди, см. view_queue.c). Явный background-color
+         * обязателен: у GtkListView (класс .view) свой фон view_bg, из-за
+         * которого полупрозрачные карточки выглядели бы темнее. */
         ".discog-scroll,"
         ".discog-scroll viewport,"
-        ".discog-scroll listview { background: none; }");
+        ".discog-scroll listview {"
+        "  background-color: transparent;"
+        "  background-image: none;"
+        "}");
     gtk_style_context_add_provider_for_display(gdk_display_get_default(),
                                                GTK_STYLE_PROVIDER(css),
                                                GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);

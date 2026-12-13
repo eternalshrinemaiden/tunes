@@ -54,7 +54,9 @@ TabReleases *tab_releases_new(Player *player, AdwOverlaySplitView *split_view,
                             view_discography_get_controls(rv->discog));
 
     AdwToolbarView *tv = ADW_TOOLBAR_VIEW(adw_toolbar_view_new());
-    gtk_widget_add_css_class(GTK_WIDGET(tv), "view");
+    /* Класс .view не ставим: он делает фон вкладки цветом view_bg, из-за чего
+     * карточки релизов (полупрозрачный @card_bg_color) выглядят темнее, чем
+     * такие же карточки на странице альбома (там фон — window_bg). */
     adw_toolbar_view_set_top_bar_style(tv, ADW_TOOLBAR_FLAT);
     adw_toolbar_view_add_top_bar(tv, hb);
     adw_toolbar_view_set_content(tv, view_discography_get_widget(rv->discog));
