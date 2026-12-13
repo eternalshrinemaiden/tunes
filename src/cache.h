@@ -47,8 +47,11 @@ gboolean   cache_lookup_meta(const char *uri, gint64 *mtime, guint64 *size);
  * track_unref) или NULL. */
 Track     *cache_lookup_track(const char *uri);
 
-/* Удаляет из кэша все записи, чьих URI нет в наборе present (GHashTable строк). */
-void       cache_prune_missing(GHashTable *present_uris);
+/* Удаляет из кэша записи, чьих URI нет в present_uris (GHashTable строк), но
+ * только если URI есть в candidates (GHashTable строк) либо candidates == NULL
+ * (тогда рассматриваются все записи). Так сканер не трогает записи, появившиеся
+ * в кэше уже после начала скана (например, добавленные watcher'ом параллельно). */
+void       cache_prune_missing(GHashTable *present_uris, GHashTable *candidates);
 
 /* Снимок содержимого кэша (GPtrArray<Track*> со ссылками); безопасно вызывать
  * из фонового потока — используется для доставки обновления в UI. */

@@ -16,8 +16,10 @@
  * v5: добавлена дата добавления в медиатеку (added) — время первого появления
  *     файла, для раздела «Недавно добавленные».
  * v6: обложки перенесены в каталог данных (~/.local/share/tunes/covers) — их не
- *     должен трогать уборщик ~/.cache; старые пути переизвлекаются при скане. */
-#define CACHE_VERSION 6
+ *     должен трогать уборщик ~/.cache; старые пути переизвлекаются при скане.
+ * v7: обложка ищется и в файле рядом с треком (cover.jpg/folder.jpg/front.png),
+ *     если встроенной картинки нет. */
+#define CACHE_VERSION 7
 
 static char *get_cache_filepath(void) {
     char *dir = g_build_filename(g_get_user_cache_dir(), "tunes", NULL);
@@ -419,7 +421,7 @@ Track *cache_lookup_track(const char *uri) {
     return t;
 }
 
-void cache_prune_missing(GHashTable *present_uris) {
+void cache_prune_missing(GHashTable *present_uris, GHashTable *candidates) {
     g_mutex_lock(&g_lock);
     ensure_loaded_locked();
     gboolean changed = FALSE;
@@ -427,6 +429,9 @@ void cache_prune_missing(GHashTable *present_uris) {
     gpointer key, value;
     g_hash_table_iter_init(&it, g_tracks);
     while (g_hash_table_iter_next(&it, &key, &value)) {
+        /* Чистим только заранее отобранные записи (например, бывшие в кэше до
+         * скана): записи, появившиеся позже, трогать нельзя. */
+        if (candidates && !g_hash_table_contains(candidates, key)) continue;
         if (!present_uris || !g_hash_table_contains(present_uris, key)) {
             g_hash_table_iter_remove(&it);
             changed = TRUE;

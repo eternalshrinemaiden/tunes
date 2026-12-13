@@ -102,6 +102,56 @@ static char *extract_and_cache_cover_locked(const GstTagList *tags) {
     return result;
 }
 
+/* Имена файлов обложек рядом с треком, в порядке приоритета (нижний регистр). */
+static const char *const external_cover_names[] = {
+    "cover.jpg", "cover.jpeg", "cover.png",
+    "folder.jpg", "folder.jpeg", "folder.png",
+    "front.jpg", "front.jpeg", "front.png",
+    "album.jpg", "album.jpeg", "album.png",
+    "albumart.jpg", "albumart.png",
+    NULL
+};
+
+/* Ищет файл обложки рядом с треком (cover/folder/front и т.п.), когда встроенной
+ * картинки нет. Возвращает путь к найденному файлу (g_free) или NULL. Сравнение
+ * имён регистронезависимое: каталог может лежать на ФС без учёта регистра. */
+static char *find_external_cover(const char *filepath) {
+    char *dir_path = g_path_get_dirname(filepath);
+    GDir *d = g_dir_open(dir_path, 0, NULL);
+    if (!d) {
+        g_free(dir_path);
+        return NULL;
+    }
+
+    /* Собираем имена каталога в нижнем регистре -> исходное имя. */
+    GHashTable *present = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+    const char *name;
+    while ((name = g_dir_read_name(d)) != NULL) {
+        char *lower = g_ascii_strdown(name, -1);
+        if (!g_hash_table_contains(present, lower))
+            g_hash_table_insert(present, lower, g_strdup(name));
+        else
+            g_free(lower);
+    }
+    g_dir_close(d);
+
+    char *result = NULL;
+    for (int i = 0; external_cover_names[i] != NULL && !result; i++) {
+        const char *actual = g_hash_table_lookup(present, external_cover_names[i]);
+        if (actual) {
+            char *full = g_build_filename(dir_path, actual, NULL);
+            if (g_file_test(full, G_FILE_TEST_IS_REGULAR))
+                result = full;
+            else
+                g_free(full);
+        }
+    }
+
+    g_hash_table_destroy(present);
+    g_free(dir_path);
+    return result;
+}
+
 /* Удаляет из каталога обложек файлы, на которые больше не ссылается ни один трек
  * медиатеки (удалили альбом, сменили обложку и т.п.). Обложки дедуплицируются по
  * хешу содержимого, поэтому один файл может делить несколько треков: собираем
@@ -250,6 +300,107 @@ static guchar *read_flac_vorbis_comment(const char *filepath, gsize *out_len) {
     return result;
 }
 
+/* Тело Vorbis-комментария из Ogg-контейнера (.ogg/.oga/.opus). Пакет с
+ * комментарием — второй в потоке (после идентификационного заголовка): у Vorbis
+ * он начинается с "\x03vorbis", у Opus — с "OpusTags". Дальше лежит та же
+ * структура vendor + список полей, что и в FLAC-блоке VORBIS_COMMENT, поэтому
+ * vorbis_field_value разбирает её без изменений. Читаем только начало файла и
+ * прекращаем, как только собрали нужный пакет. */
+static guchar *read_ogg_vorbis_comment(const char *filepath, gsize *out_len) {
+    *out_len = 0;
+
+    gchar *lower = g_ascii_strdown(filepath, -1);
+    gboolean is_ogg = g_str_has_suffix(lower, ".ogg") ||
+                      g_str_has_suffix(lower, ".oga") ||
+                      g_str_has_suffix(lower, ".opus");
+    g_free(lower);
+    if (!is_ogg) return NULL;
+
+    GFile *file = g_file_new_for_path(filepath);
+    GFileInputStream *in = g_file_read(file, NULL, NULL);
+    g_object_unref(file);
+    if (!in) return NULL;
+
+    /* Пакет может занимать несколько сегментов и страниц: накапливаем байты,
+     * пока не встретим сегмент короче 255 — это признак конца пакета. */
+    GByteArray *packet = g_byte_array_new();
+    guchar *result = NULL;
+    gint completed = 0; /* сколько пакетов уже завершено */
+    gboolean stop = FALSE;
+    /* Комментарий лежит в самом начале, но битый файл не должен заставить нас
+     * накапливать пакет неограниченно. */
+    const gsize max_packet = 4 * 1024 * 1024;
+
+    while (!stop) {
+        guchar header[27];
+        gsize got = 0;
+        if (!g_input_stream_read_all(G_INPUT_STREAM(in), header, sizeof header, &got, NULL, NULL) ||
+            got != sizeof header || memcmp(header, "OggS", 4) != 0 || header[4] != 0)
+            break; /* не Ogg или конец файла */
+
+        guint nsegs = header[26];
+        guchar seg_table[255];
+        if (nsegs > 0) {
+            got = 0;
+            if (!g_input_stream_read_all(G_INPUT_STREAM(in), seg_table, nsegs, &got, NULL, NULL) ||
+                got != nsegs)
+                break;
+        }
+
+        for (guint s = 0; s < nsegs && !stop; s++) {
+            guint seg_len = seg_table[s];
+            if (seg_len > 0) {
+                guchar buf[255];
+                got = 0;
+                if (!g_input_stream_read_all(G_INPUT_STREAM(in), buf, seg_len, &got, NULL, NULL) ||
+                    got != seg_len) {
+                    stop = TRUE;
+                    break;
+                }
+                g_byte_array_append(packet, buf, seg_len);
+            }
+
+            if (seg_len < 255) { /* конец пакета */
+                if (completed == 1) {
+                    /* Второй пакет — заголовок комментария. */
+                    gsize off = 0;
+                    if (packet->len >= 7 && memcmp(packet->data, "\x03vorbis", 7) == 0)
+                        off = 7;
+                    else if (packet->len >= 8 && memcmp(packet->data, "OpusTags", 8) == 0)
+                        off = 8;
+                    if (off > 0 && packet->len > off) {
+                        gsize blen = packet->len - off;
+                        result = g_malloc(blen);
+                        memcpy(result, packet->data + off, blen);
+                        *out_len = blen;
+                    }
+                    stop = TRUE;
+                    break;
+                }
+                completed++;
+                g_byte_array_set_size(packet, 0);
+            }
+
+            if (packet->len > max_packet) {
+                stop = TRUE;
+                break;
+            }
+        }
+    }
+
+    g_byte_array_unref(packet);
+    g_object_unref(in);
+    return result;
+}
+
+/* Блок Vorbis-комментария нужного формата: FLAC-блок или Ogg/Opus-пакет.
+ * Возвращает данные (g_free) и длину либо NULL. */
+static guchar *read_vorbis_comment(const char *filepath, gsize *out_len) {
+    guchar *vorbis = read_flac_vorbis_comment(filepath, out_len);
+    if (vorbis) return vorbis;
+    return read_ogg_vorbis_comment(filepath, out_len);
+}
+
 /* Собирает ISO-дату «ГГГГ», «ГГГГ-ММ» или «ГГГГ-ММ-ДД» из доступных полей. */
 static char *build_iso_date(guint y, guint m, guint d) {
     if (y == 0) return NULL;
@@ -290,6 +441,28 @@ static char *extract_date(const GstTagList *tags) {
     return NULL;
 }
 
+/* Собирает все значения тега в одну строку через «; »: GStreamer хранит
+ * повторяющиеся поля (несколько ARTIST/GENRE в FLAC/Ogg и ID3v2.4) как список,
+ * а модель и группировка ожидают одну строку, которую затем делят
+ * track_split_artists/track_split_genres (разделитель «;» им знаком). NULL, если
+ * тега нет или все значения пусты. */
+static char *tag_join_values(const GstTagList *tags, const char *tag) {
+    if (!tags) return NULL;
+
+    GString *out = NULL;
+    for (guint i = 0; ; i++) {
+        char *val = NULL;
+        if (!gst_tag_list_get_string_index(tags, tag, i, &val) || !val) break;
+        if (*val) {
+            if (out) g_string_append(out, "; ");
+            else out = g_string_new(NULL);
+            g_string_append(out, val);
+        }
+        g_free(val);
+    }
+    return out ? g_string_free(out, FALSE) : NULL;
+}
+
 /* Разбирает один файл и возвращает трек (или NULL). Вызывается из нескольких
  * потоков, поэтому каждый поток использует собственный GstDiscoverer. */
 Track *scanner_discover_file(GstDiscoverer *discoverer, const char *filepath) {
@@ -315,16 +488,18 @@ Track *scanner_discover_file(GstDiscoverer *discoverer, const char *filepath) {
         if (!tags || !gst_tag_list_get_string(tags, GST_TAG_TITLE, &title))
             title = g_path_get_basename(filepath);
 
-        if (!tags || !gst_tag_list_get_string(tags, GST_TAG_ARTIST, &artist))
+        /* ARTIST/ALBUM_ARTIST/GENRE могут быть заданы несколько раз — берём все
+         * значения, а не только первое (иначе теряются соавторы и жанры). */
+        if (!(artist = tag_join_values(tags, GST_TAG_ARTIST)))
             artist = g_strdup(_("Неизвестный исполнитель"));
 
         if (!tags || !gst_tag_list_get_string(tags, GST_TAG_ALBUM, &album))
             album = g_strdup(TRACK_UNKNOWN_ALBUM);
 
-        if (!tags || !gst_tag_list_get_string(tags, GST_TAG_ALBUM_ARTIST, &album_artist))
+        if (!(album_artist = tag_join_values(tags, GST_TAG_ALBUM_ARTIST)))
             album_artist = g_strdup(artist);
 
-        if (!tags || !gst_tag_list_get_string(tags, GST_TAG_GENRE, &genre))
+        if (!(genre = tag_join_values(tags, GST_TAG_GENRE)))
             genre = g_strdup(_("Без жанра"));
 
         /* Лейбл (издатель): GStreamer отдаёт его тегом организации (ID3 TPUB,
@@ -338,7 +513,9 @@ Track *scanner_discover_file(GstDiscoverer *discoverer, const char *filepath) {
         }
 
         char *date = extract_date(tags);
+        /* Встроенная картинка в приоритете; если её нет — файл обложки рядом. */
         char *cover_path = extract_and_cache_cover_locked(tags);
+        if (!cover_path) cover_path = find_external_cover(filepath);
 
         /* Длительность из discoverer приходит в наносекундах; в модели храним
          * секунды — этого достаточно для показа и сортировки. */
@@ -374,14 +551,14 @@ Track *scanner_discover_file(GstDiscoverer *discoverer, const char *filepath) {
 }
 
 /* Дозаполняет метаданные, которые GStreamer не отдаёт или отдаёт не полностью,
- * из FLAC-блока VORBIS_COMMENT: номера/подпись диска (GStreamer отбрасывает
- * TRACKNUMBER/DISCNUMBER вида «2/») и лейбл (распространённый тег LABEL, который
- * GStreamer не мапит в организацию; ORGANIZATION он читает сам). Читается только
- * для файлов, где это действительно нужно, чтобы не открывать каждый FLAC лишний
- * раз. */
+ * из блока Vorbis-комментария (FLAC, Ogg, Opus): номера/подпись диска (GStreamer
+ * отбрасывает TRACKNUMBER/DISCNUMBER вида «2/») и лейбл (распространённый тег
+ * LABEL, который GStreamer не мапит в организацию; ORGANIZATION он читает сам).
+ * Читается только для файлов, где это действительно нужно, чтобы не открывать
+ * каждый файл лишний раз. */
 static void refine_extended_metadata(Track *t, const char *filepath) {
     gsize vlen = 0;
-    guchar *vorbis = read_flac_vorbis_comment(filepath, &vlen);
+    guchar *vorbis = read_vorbis_comment(filepath, &vlen);
     if (!vorbis) return;
 
     if (t->track_number == 0) {
@@ -424,7 +601,11 @@ static void collect_audio_files(const char *dir_path, GPtrArray *files, GHashTab
         if (name[0] == '.') continue;
         char *full_path = g_build_filename(dir_path, name, NULL);
 
-        if (g_file_test(full_path, G_FILE_TEST_IS_DIR)) {
+        /* Символические ссылки пропускаем: ссылка на каталог-предок зациклила бы
+         * обход (seen дедуплицирует только по строке пути, см. playlist.c). */
+        if (g_file_test(full_path, G_FILE_TEST_IS_SYMLINK)) {
+            g_free(full_path);
+        } else if (g_file_test(full_path, G_FILE_TEST_IS_DIR)) {
             collect_audio_files(full_path, files, seen);
             g_free(full_path);
         } else if (scanner_is_audio_file(name)) {
@@ -450,7 +631,7 @@ typedef struct {
 
 static gpointer scan_worker_thread(gpointer data) {
     ScanWork *work = data;
-    GstDiscoverer *discoverer = gst_discoverer_new(5 * GST_SECOND, NULL);
+    GstDiscoverer *discoverer = gst_discoverer_new(SCANNER_DISCOVER_TIMEOUT, NULL);
     if (!discoverer) return NULL;
 
     for (;;) {
@@ -462,6 +643,29 @@ static gpointer scan_worker_thread(gpointer data) {
     }
 
     if (discoverer) gst_object_unref(discoverer);
+    return NULL;
+}
+
+/* Второй проход (Vorbis-комментарий) — тоже файловый ввод-вывод, поэтому
+ * раскладывается по потокам так же, как основной разбор. Флаги «нужно ли
+ * дочитывать» считаются заранее (в главном потоке), рабочим остаётся только
+ * независимый разбор своих файлов. */
+typedef struct {
+    GPtrArray *files;          /* char* (заимствованы) */
+    Track **results;           /* трек по индексу файла */
+    const gboolean *need_refine;
+    gint next;                 /* atomic-счётчик следующего файла */
+} RefineWork;
+
+static gpointer refine_worker_thread(gpointer data) {
+    RefineWork *work = data;
+    for (;;) {
+        gint index = g_atomic_int_add(&work->next, 1);
+        if (index >= (gint)work->files->len) break;
+        if (!work->need_refine[index]) continue;
+        refine_extended_metadata(work->results[index],
+                                 g_ptr_array_index(work->files, index));
+    }
     return NULL;
 }
 
@@ -479,6 +683,17 @@ static void scan_thread_func(GTask *task, gpointer source_object, gpointer task_
         collect_audio_files(folders[i], files, seen_paths);
     g_hash_table_destroy(seen_paths);
     g_strfreev(folders);
+
+    /* Снимок URI, которые были в кэше до скана. Чистим только реально
+     * исчезнувшие записи: файл, добавленный watcher'ом во время скана, в снимок
+     * не попал и не будет удалён устаревшим present-набором сканера. */
+    GHashTable *known = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    {
+        GPtrArray *before = cache_snapshot_tracks();
+        for (guint i = 0; i < before->len; i++)
+            g_hash_table_add(known, g_strdup(((Track *)g_ptr_array_index(before, i))->uri));
+        g_ptr_array_unref(before);
+    }
 
     Track **results = g_new0(Track *, files->len);
     gboolean *discover = g_new0(gboolean, files->len);
@@ -530,12 +745,12 @@ static void scan_thread_func(GTask *task, gpointer source_object, gpointer task_
         g_thread_join(threads[i]);
     }
 
-    /* Второй проход: дочитываем FLAC-блоки VORBIS_COMMENT только там, где это
+    /* Второй проход: дочитываем блоки Vorbis-комментария только там, где это
      * нужно. Сначала определяем многодисковые альбомы (max номер диска > 1),
      * затем для их треков и для треков без номера (Bandcamp «2/») вытаскиваем
      * DISCNUMBER/DISCSUBTITLE; отдельно — для треков без лейбла, чтобы поймать
      * распространённый тег LABEL. Так на файлах без проблемных тегов лишнего
-     * открытия каждого FLAC не происходит. */
+     * открытия не происходит. */
     GHashTable *album_max_disc = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     for (guint i = 0; i < files->len; i++) {
         Track *t = results[i];
@@ -550,6 +765,9 @@ static void scan_thread_func(GTask *task, gpointer source_object, gpointer task_
             g_free(key);
         }
     }
+    /* Флаги «нужно дочитывать» считаем заранее: в потоках остаётся только
+     * независимый разбор файлов, без разделяемых структур. */
+    gboolean *need_refine = g_new0(gboolean, files->len);
     for (guint i = 0; i < files->len; i++) {
         Track *t = results[i];
         if (!t || !discover[i]) continue; /* у взятых из кэша данные уже полны */
@@ -558,11 +776,18 @@ static void scan_thread_func(GTask *task, gpointer source_object, gpointer task_
                                     t->album ? t->album : "");
         guint max_disc = GPOINTER_TO_UINT(g_hash_table_lookup(album_max_disc, key));
         g_free(key);
-        if (t->track_number == 0 || max_disc > 1 || !t->label) {
-            refine_extended_metadata(t, g_ptr_array_index(files, i));
-        }
+        if (t->track_number == 0 || max_disc > 1 || !t->label)
+            need_refine[i] = TRUE;
     }
     g_hash_table_destroy(album_max_disc);
+
+    RefineWork refine_work = { files, results, need_refine, 0 };
+    GThread *refine_threads[SCAN_MAX_THREADS] = { NULL };
+    for (guint i = 0; i < n_threads; i++)
+        refine_threads[i] = g_thread_new("tunes-refine", refine_worker_thread, &refine_work);
+    for (guint i = 0; i < n_threads; i++)
+        g_thread_join(refine_threads[i]);
+    g_free(need_refine);
 
     GPtrArray *tracks = g_ptr_array_new_with_free_func((GDestroyNotify)track_unref);
     gint64 now = g_get_real_time() / G_USEC_PER_SEC;
@@ -570,11 +795,14 @@ static void scan_thread_func(GTask *task, gpointer source_object, gpointer task_
         if (results[i]) {
             /* Дата добавления в медиатеку: у уже известного файла сохраняем
              * прежнее значение (пересканирование и правки тегов её не сбивают),
-             * у нового — фиксируем текущий момент. */
-            Track *prev = cache_lookup_track(results[i]->uri);
-            if (prev) {
-                if (prev->added != 0) results[i]->added = prev->added;
-                track_unref(prev);
+             * у нового — фиксируем текущий момент. Взятый из кэша трек уже
+             * канонический и хранит added сам, лишний поиск ему не нужен. */
+            if (discover[i]) {
+                Track *prev = cache_lookup_track(results[i]->uri);
+                if (prev) {
+                    if (prev->added != 0) results[i]->added = prev->added;
+                    track_unref(prev);
+                }
             }
             if (results[i]->added == 0) results[i]->added = now;
 
@@ -582,9 +810,10 @@ static void scan_thread_func(GTask *task, gpointer source_object, gpointer task_
             g_ptr_array_add(tracks, results[i]);
         }
     }
-    cache_prune_missing(present);
+    cache_prune_missing(present, known);
 
     g_hash_table_destroy(present);
+    g_hash_table_destroy(known);
     g_free(discover);
     g_free(results);
     g_ptr_array_unref(files);

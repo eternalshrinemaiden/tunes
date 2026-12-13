@@ -112,7 +112,7 @@ static GPrivate g_disc_key = G_PRIVATE_INIT((GDestroyNotify)gst_object_unref);
 static GstDiscoverer *worker_discoverer(void) {
     GstDiscoverer *d = g_private_get(&g_disc_key);
     if (!d) {
-        d = gst_discoverer_new(2 * GST_SECOND, NULL);
+        d = gst_discoverer_new(SCANNER_DISCOVER_TIMEOUT, NULL);
         g_private_set(&g_disc_key, d);
     }
     return d;
@@ -323,6 +323,11 @@ static void process_dir(Watcher *w, const char *path) {
     while ((name = g_dir_read_name(dir)) != NULL) {
         if (name[0] == '.') continue;
         char *full = g_build_filename(path, name, NULL);
+        /* Символические ссылки не разворачиваем: цикл ссылок зациклил бы обход. */
+        if (g_file_test(full, G_FILE_TEST_IS_SYMLINK)) {
+            g_free(full);
+            continue;
+        }
         if (g_file_test(full, G_FILE_TEST_IS_DIR)) {
             process_dir(w, full);
         } else if (scanner_is_audio_file(name)) {
@@ -406,18 +411,21 @@ static void on_monitor_changed(GFileMonitor *monitor, GFile *file, GFile *other_
     switch (event) {
     case G_FILE_MONITOR_EVENT_CREATED:
     case G_FILE_MONITOR_EVENT_MOVED_IN: {
-        GFileType type = g_file_query_file_type(file, G_FILE_QUERY_INFO_NONE, NULL);
+        /* NOFOLLOW: символические ссылки не разворачиваем (цикл ссылок зациклил
+         * бы обход), поэтому ссылка определяется как SYMBOLIC_LINK и пропускается. */
+        GFileType type = g_file_query_file_type(file, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, NULL);
         if (type == G_FILE_TYPE_DIRECTORY) {
             /* Файлы могли скопироваться до регистрации watch — сканируем сразу. */
             push_dir_task(w, path);
-        } else {
+        } else if (type != G_FILE_TYPE_SYMBOLIC_LINK) {
             maybe_enqueue_path(w, path);
         }
         break;
     }
     case G_FILE_MONITOR_EVENT_CHANGES_DONE_HINT: {
-        GFileType type = g_file_query_file_type(file, G_FILE_QUERY_INFO_NONE, NULL);
-        if (type != G_FILE_TYPE_DIRECTORY) maybe_enqueue_path(w, path);
+        GFileType type = g_file_query_file_type(file, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, NULL);
+        if (type != G_FILE_TYPE_DIRECTORY && type != G_FILE_TYPE_SYMBOLIC_LINK)
+            maybe_enqueue_path(w, path);
         break;
     }
     case G_FILE_MONITOR_EVENT_DELETED:
