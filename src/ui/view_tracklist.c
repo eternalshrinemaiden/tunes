@@ -119,8 +119,7 @@ static void ensure_row_css(void) {
     if (loaded) return;
     loaded = TRUE;
 
-    GtkCssProvider *css = gtk_css_provider_new();
-    gtk_css_provider_load_from_string(css,
+    ui_css_add(
         ".tunes-playing-title { color: @accent_color; }"
         ".tunes-drop-above {"
         "  background-image: linear-gradient(to bottom, @accent_color 3px, transparent 3px);"
@@ -148,10 +147,6 @@ static void ensure_row_css(void) {
         "columnview.tunes-zoom-small row { min-height: 48px; }"
         "columnview.tunes-zoom-medium row { min-height: 80px; }"
         "columnview.tunes-zoom-large row { min-height: 112px; }");
-    gtk_style_context_add_provider_for_display(gdk_display_get_default(),
-                                               GTK_STYLE_PROVIDER(css),
-                                               GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-    g_object_unref(css);
 }
 
 /* ===== подсветка играющего трека ===== */

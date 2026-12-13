@@ -240,8 +240,7 @@ static void ensure_color_page_css(void) {
     if (loaded) return;
     loaded = TRUE;
 
-    GtkCssProvider *css = gtk_css_provider_new();
-    gtk_css_provider_load_from_string(css,
+    ui_css_add(
         ".color-page headerbar {"
         "  background: none;"
         "  box-shadow: none;"
@@ -270,10 +269,6 @@ static void ensure_color_page_css(void) {
         ".album-cover-shadow {"
         "  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);"
         "}");
-    gtk_style_context_add_provider_for_display(gdk_display_get_default(),
-                                               GTK_STYLE_PROVIDER(css),
-                                               GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-    g_object_unref(css);
 }
 
 /* Общий градиентный фон страницы (см. view_album_details.h). */

@@ -1,5 +1,6 @@
 #include "view_queue.h"
 #include "view_tracklist.h"
+#include "ui_helpers.h"
 #include <glib/gi18n.h>
 
 /* Фон очереди должен совпадать с фоном её заголовка. Заголовок (titlebar-стиль)
@@ -13,16 +14,11 @@ static void ensure_queue_css(void) {
     if (loaded) return;
     loaded = TRUE;
 
-    GtkCssProvider *css = gtk_css_provider_new();
-    gtk_css_provider_load_from_string(css,
+    ui_css_add(
         ".tunes-queue,"
         ".tunes-queue viewport,"
         ".tunes-queue columnview,"
         ".tunes-queue listview { background: none; }");
-    gtk_style_context_add_provider_for_display(gdk_display_get_default(),
-                                               GTK_STYLE_PROVIDER(css),
-                                               GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-    g_object_unref(css);
 }
 
 struct _ViewQueue {

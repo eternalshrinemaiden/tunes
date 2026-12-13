@@ -480,6 +480,7 @@ static void on_search_close(gpointer user_data) {
 
     select_sidebar_page(ws, target);
     gtk_stack_set_visible_child_name(ws->content_stack, target);
+    view_library_activate_section(ws->view_library, target);
 }
 
 /* Клик по жанровому чипу в результатах: переключаемся на «Жанры» с фильтром. */
@@ -488,6 +489,7 @@ static void on_search_open_genre(const char *genre, gpointer user_data) {
     if (!genre || !*genre) return;
     select_sidebar_page(ws, "genres");
     gtk_stack_set_visible_child_name(ws->content_stack, "genres");
+    view_library_activate_section(ws->view_library, "genres");
     view_library_select_genre(ws->view_library, genre);
 }
 
@@ -500,6 +502,7 @@ static void on_sidebar_row_selected(GtkListBox *box, GtkListBoxRow *row, gpointe
 
     if (page_id) {
         gtk_stack_set_visible_child_name(ws->content_stack, page_id);
+        view_library_activate_section(ws->view_library, page_id);
     }
 
     if (g_strcmp0(page_id, "playlists") == 0) {
@@ -559,6 +562,7 @@ static void on_album_open_genre(const char *genre, gpointer user_data) {
 
     select_sidebar_page(ws, "genres");
     gtk_stack_set_visible_child_name(ws->content_stack, "genres");
+    view_library_activate_section(ws->view_library, "genres");
     view_library_select_genre(ws->view_library, genre);
 }
 

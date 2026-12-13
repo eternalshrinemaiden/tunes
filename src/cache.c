@@ -14,8 +14,10 @@
  *     а не только годом.
  * v4: добавлен лейбл (label) — издатель альбома.
  * v5: добавлена дата добавления в медиатеку (added) — время первого появления
- *     файла, для раздела «Недавно добавленные». */
-#define CACHE_VERSION 5
+ *     файла, для раздела «Недавно добавленные».
+ * v6: обложки перенесены в каталог данных (~/.local/share/tunes/covers) — их не
+ *     должен трогать уборщик ~/.cache; старые пути переизвлекаются при скане. */
+#define CACHE_VERSION 6
 
 static char *get_cache_filepath(void) {
     char *dir = g_build_filename(g_get_user_cache_dir(), "tunes", NULL);

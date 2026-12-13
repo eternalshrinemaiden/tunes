@@ -141,6 +141,43 @@ GtkWidget *ui_create_fixed_size_bin(GtkWidget *child, int size) {
     return GTK_WIDGET(bin);
 }
 
+/* ================= единый CSS-провайдер приложения =================
+ * Раньше каждый модуль заводил свой GtkCssProvider (10+ штук) и вешал его на
+ * дисплей. GTK при каждом пересчёте стиля узла перебирает ВСЕ провайдеры
+ * дисплея, поэтому десяток лишних провайдеров заметно удорожает пересчёт CSS
+ * (а он идёт на каждом кадре для узлов с переходами и при ресайзе окна целиком).
+ * Держим один провайдер и дописываем в него правила. */
+static GtkCssProvider *s_app_css;
+static GString *s_app_css_text;
+static guint s_app_css_flush_id;
+
+/* Загружаем накопленный CSS один раз за цикл главного потока, а не на каждое
+ * добавление правил: gtk_css_provider_load_from_string перепарсивает всю строку
+ * целиком, и повторные вызовы давали бы квадратичный объём разбора. Приоритет
+ * HIGH_IDLE — выше перерисовки кадра, поэтому стили успевают примениться до
+ * отрисовки. */
+static gboolean app_css_flush(gpointer unused) {
+    (void)unused;
+    s_app_css_flush_id = 0;
+    if (s_app_css && s_app_css_text)
+        gtk_css_provider_load_from_string(s_app_css, s_app_css_text->str);
+    return G_SOURCE_REMOVE;
+}
+
+void ui_css_add(const char *css) {
+    if (!css || !*css) return;
+    if (!s_app_css) {
+        s_app_css = gtk_css_provider_new();
+        s_app_css_text = g_string_new(NULL);
+        gtk_style_context_add_provider_for_display(gdk_display_get_default(),
+                                                   GTK_STYLE_PROVIDER(s_app_css),
+                                                   GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    }
+    g_string_append(s_app_css_text, css);
+    if (s_app_css_flush_id == 0)
+        s_app_css_flush_id = g_idle_add_full(G_PRIORITY_HIGH_IDLE, app_css_flush, NULL, NULL);
+}
+
 /* ================= общие дизайн-токены =================
  * Единый набор именованных цветов и утилитарных классов, чтобы одинаковые
  * значения (красное «любимое», фон просмотра обложки, hover карточек, рамка
@@ -151,18 +188,13 @@ void ui_theme_init(void) {
     if (loaded) return;
     loaded = TRUE;
 
-    GtkCssProvider *css = gtk_css_provider_new();
-    gtk_css_provider_load_from_string(css,
+    ui_css_add(
         "@define-color tunes_favorite #e01b24;"
         "@define-color tunes_viewer_bg #000000;"
         /* Закрашенное сердечко (трек/альбом/исполнитель в «Любимых») — красное. */
         ".tunes-favorite, .tunes-favorite image { color: @tunes_favorite; }"
         /* Цвет «эквалайзера» — акцент системы (столбики рисуются в его цвет). */
         ".tunes-equalizer { color: @accent_color; }");
-    gtk_style_context_add_provider_for_display(gdk_display_get_default(),
-                                               GTK_STYLE_PROVIDER(css),
-                                               GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-    g_object_unref(css);
 }
 
 /* ================= индикатор воспроизведения («эквалайзер») =================
@@ -1000,13 +1032,7 @@ static void ensure_round_cover_css(void) {
     if (loaded) return;
     loaded = TRUE;
 
-    GtkCssProvider *css = gtk_css_provider_new();
-    gtk_css_provider_load_from_string(css,
-        ".tunes-round-cover { border-radius: 9999px; }");
-    gtk_style_context_add_provider_for_display(gdk_display_get_default(),
-                                               GTK_STYLE_PROVIDER(css),
-                                               GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-    g_object_unref(css);
+    ui_css_add(".tunes-round-cover { border-radius: 9999px; }");
 }
 
 /* Тема рисует у GtkFrame рамку (frame { border: 1px solid }), из-за чего кадр
@@ -1018,34 +1044,26 @@ static void ensure_cover_frame_css(void) {
     if (loaded) return;
     loaded = TRUE;
 
-    GtkCssProvider *css = gtk_css_provider_new();
-    gtk_css_provider_load_from_string(css,
-        ".tunes-cover { border: none; padding: 0; }");
-    gtk_style_context_add_provider_for_display(gdk_display_get_default(),
-                                               GTK_STYLE_PROVIDER(css),
-                                               GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-    g_object_unref(css);
+    ui_css_add(".tunes-cover { border: none; padding: 0; }");
 }
 
 /* Adwaita задаёт frame { border-radius: 12px }, поэтому у маленьких обложек
  * (очередь, компактный список, плеер-бар) скругление выглядит чрезмерным.
  * Для некруглых обложек подбираем радиус пропорционально размеру (12.5%, но не
- * меньше 4 и не больше 12 px) и регистрируем под него отдельный CSS-класс. */
-static void ensure_cover_radius_css(int radius) {
-    static GHashTable *registered = NULL;
-    if (!registered) registered = g_hash_table_new(g_direct_hash, g_direct_equal);
-    if (g_hash_table_contains(registered, GINT_TO_POINTER(radius))) return;
-    g_hash_table_add(registered, GINT_TO_POINTER(radius));
+ * меньше 4 и не больше 12 px) и регистрируем под него отдельный CSS-класс.
+ * Все возможные радиусы (4..12) добавляем в общий провайдер одним заходом, а не
+ * отдельным провайдером на каждый — иначе кэш стилей разрастается провайдерами. */
+static void ensure_cover_radius_css(void) {
+    static gboolean loaded = FALSE;
+    if (loaded) return;
+    loaded = TRUE;
 
-    char *rule = g_strdup_printf(".tunes-cover-r%d { border-radius: %dpx; }",
-                                 radius, radius);
-    GtkCssProvider *css = gtk_css_provider_new();
-    gtk_css_provider_load_from_string(css, rule);
-    gtk_style_context_add_provider_for_display(gdk_display_get_default(),
-                                               GTK_STYLE_PROVIDER(css),
-                                               GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-    g_object_unref(css);
-    g_free(rule);
+    GString *rules = g_string_new(NULL);
+    for (int radius = 4; radius <= 12; radius++)
+        g_string_append_printf(rules,
+            ".tunes-cover-r%d { border-radius: %dpx; }", radius, radius);
+    ui_css_add(rules->str);
+    g_string_free(rules, TRUE);
 }
 
 static GtkWidget *create_cover_widget(const char *cover_path, int size, gboolean round) {
@@ -1064,7 +1082,7 @@ static GtkWidget *create_cover_widget(const char *cover_path, int size, gboolean
         ui_make_cover_round(frame);
     } else {
         int radius = CLAMP(size / 8, 4, 12);
-        ensure_cover_radius_css(radius);
+        ensure_cover_radius_css();
         char cls[32];
         g_snprintf(cls, sizeof cls, "tunes-cover-r%d", radius);
         gtk_widget_add_css_class(frame, cls);

@@ -189,8 +189,7 @@ static void ensure_genre_css(void) {
     if (loaded) return;
     loaded = TRUE;
 
-    GtkCssProvider *css = gtk_css_provider_new();
-    gtk_css_provider_load_from_string(css,
+    ui_css_add(
         ".genre-chip { border-radius: 999px; }"
         ".genre-chip.genre-chip-on {"
         "  background-color: @accent_bg_color;"
@@ -199,10 +198,6 @@ static void ensure_genre_css(void) {
         ".genre-chip.genre-chip-on label { color: @accent_fg_color; }"
         ".genre-chip.genre-chip-on image { color: @accent_fg_color; }"
         ".genre-track-playing { color: @accent_color; }");
-    gtk_style_context_add_provider_for_display(gdk_display_get_default(),
-                                               GTK_STYLE_PROVIDER(css),
-                                               GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-    g_object_unref(css);
 }
 
 /* Удаляет всех детей контейнера-бокса, flow-бокса или wrap-бокса. */

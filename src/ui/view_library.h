@@ -8,6 +8,10 @@ typedef struct _ViewLibrary ViewLibrary;
 ViewLibrary *view_library_new(Player *player, AdwOverlaySplitView *split_view);
 void         view_library_attach_to_stack(ViewLibrary *lv, GtkStack *stack);
 void         view_library_set_tracks(ViewLibrary *lv, GPtrArray *tracks);
+/* Отмечает раздел активным и наполняет его медиатекой при первом показе
+ * (ленивая загрузка: скрытые вкладки не строят карточки до открытия). Окно
+ * вызывает это при переключении раздела. */
+void         view_library_activate_section(ViewLibrary *lv, const char *page_id);
 /* Перестраивает только группировку по исполнителям (после смены настроек
  * tag-splitting), не трогая остальные списки. */
 void         view_library_regroup_artists(ViewLibrary *lv, GPtrArray *tracks);

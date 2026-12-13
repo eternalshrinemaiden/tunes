@@ -19,7 +19,51 @@ struct _ViewLibrary {
     TabGenres *genres;
     TabTracks *tracks;
     TabTracks *singles; /* «Синглы» — треки без альбома */
+
+    /* Текущая медиатека и признак того, что раздел уже наполнен ею. Наполняем
+     * раздел только когда его открывают: построение карточек скрытых вкладок
+     * создаёт тысячи виджетов, из-за чего GTK при ресайзе окна пересчитывает
+     * стили всего дерева и окно подвисает. */
+    GPtrArray *all_tracks;
+    char *active_section;
+    gboolean pop_recently_added, pop_new_releases, pop_albums, pop_artists,
+             pop_album_artists, pop_liked_albums, pop_liked_artists, pop_genres,
+             pop_tracks, pop_singles;
 };
+
+/* Наполняет один раздел текущей медиатекой, если он ещё не наполнен. */
+static void view_library_populate_section(ViewLibrary *lv, const char *page_id) {
+    if (!page_id) return;
+
+    if (g_strcmp0(page_id, "recently-added") == 0) {
+        if (!lv->pop_recently_added) { lv->pop_recently_added = TRUE; tab_releases_set_tracks(lv->recently_added, lv->all_tracks); }
+    } else if (g_strcmp0(page_id, "new-releases") == 0) {
+        if (!lv->pop_new_releases) { lv->pop_new_releases = TRUE; tab_releases_set_tracks(lv->new_releases, lv->all_tracks); }
+    } else if (g_strcmp0(page_id, "albums") == 0) {
+        if (!lv->pop_albums) { lv->pop_albums = TRUE; tab_albums_set_tracks(lv->albums, lv->all_tracks); }
+    } else if (g_strcmp0(page_id, "artists") == 0) {
+        if (!lv->pop_artists) { lv->pop_artists = TRUE; tab_artists_set_tracks(lv->artists, lv->all_tracks); }
+    } else if (g_strcmp0(page_id, "album-artists") == 0) {
+        if (!lv->pop_album_artists) { lv->pop_album_artists = TRUE; tab_artists_set_tracks(lv->album_artists, lv->all_tracks); }
+    } else if (g_strcmp0(page_id, "favorite-albums") == 0) {
+        if (!lv->pop_liked_albums) { lv->pop_liked_albums = TRUE; tab_albums_set_tracks(lv->liked_albums, lv->all_tracks); }
+    } else if (g_strcmp0(page_id, "favorite-artists") == 0) {
+        if (!lv->pop_liked_artists) { lv->pop_liked_artists = TRUE; tab_artists_set_tracks(lv->liked_artists, lv->all_tracks); }
+    } else if (g_strcmp0(page_id, "genres") == 0) {
+        if (!lv->pop_genres) { lv->pop_genres = TRUE; tab_genres_set_tracks(lv->genres, lv->all_tracks); }
+    } else if (g_strcmp0(page_id, "tracks") == 0) {
+        if (!lv->pop_tracks) { lv->pop_tracks = TRUE; tab_tracks_set_tracks(lv->tracks, lv->all_tracks); }
+    } else if (g_strcmp0(page_id, "singles") == 0) {
+        if (!lv->pop_singles) { lv->pop_singles = TRUE; tab_tracks_set_tracks(lv->singles, lv->all_tracks); }
+    }
+}
+
+void view_library_activate_section(ViewLibrary *lv, const char *page_id) {
+    if (!lv) return;
+    g_free(lv->active_section);
+    lv->active_section = g_strdup(page_id);
+    view_library_populate_section(lv, page_id);
+}
 
 ViewLibrary *view_library_new(Player *player, AdwOverlaySplitView *split_view) {
     ViewLibrary *lv = g_new0(ViewLibrary, 1);
@@ -53,26 +97,34 @@ void view_library_attach_to_stack(ViewLibrary *lv, GtkStack *stack) {
 }
 
 void view_library_set_tracks(ViewLibrary *lv, GPtrArray *tracks) {
-    tab_releases_set_tracks(lv->recently_added, tracks);
-    tab_releases_set_tracks(lv->new_releases, tracks);
-    tab_albums_set_tracks(lv->albums, tracks);
-    tab_artists_set_tracks(lv->artists, tracks);
-    tab_artists_set_tracks(lv->album_artists, tracks);
-    tab_albums_set_tracks(lv->liked_albums, tracks);
-    tab_artists_set_tracks(lv->liked_artists, tracks);
-    tab_genres_set_tracks(lv->genres, tracks);
-    tab_tracks_set_tracks(lv->tracks, tracks);
-    tab_tracks_set_tracks(lv->singles, tracks);
+    if (lv->all_tracks) g_ptr_array_unref(lv->all_tracks);
+    lv->all_tracks = tracks ? g_ptr_array_ref(tracks) : NULL;
+
+    /* Медиатека сменилась — разделы нужно наполнить заново, но только при
+     * открытии. Активный раздел (обычно «Альбомы») наполняем сразу. */
+    lv->pop_recently_added = lv->pop_new_releases = lv->pop_albums = FALSE;
+    lv->pop_artists = lv->pop_album_artists = lv->pop_liked_albums = FALSE;
+    lv->pop_liked_artists = lv->pop_genres = lv->pop_tracks = lv->pop_singles = FALSE;
+    view_library_populate_section(lv, lv->active_section ? lv->active_section : "albums");
 }
 
 void view_library_regroup_artists(ViewLibrary *lv, GPtrArray *tracks) {
-    tab_artists_set_tracks(lv->artists, tracks);
-    tab_artists_set_tracks(lv->album_artists, tracks);
-    tab_artists_set_tracks(lv->liked_artists, tracks);
+    if (lv->all_tracks) g_ptr_array_unref(lv->all_tracks);
+    lv->all_tracks = tracks ? g_ptr_array_ref(tracks) : NULL;
+    /* Перегруппировка затрагивает только уже наполненные разделы; остальные
+     * получат новую медиатеку при открытии. */
+    if (lv->pop_artists) tab_artists_set_tracks(lv->artists, lv->all_tracks);
+    if (lv->pop_album_artists) tab_artists_set_tracks(lv->album_artists, lv->all_tracks);
+    if (lv->pop_liked_artists) tab_artists_set_tracks(lv->liked_artists, lv->all_tracks);
+    /* Раздел «Жанры» строит карточки исполнителей через track_split_artists,
+     * поэтому смена разбиения исполнителей затрагивает и его. */
+    if (lv->pop_genres) tab_genres_set_tracks(lv->genres, lv->all_tracks);
 }
 
 void view_library_regroup_genres(ViewLibrary *lv, GPtrArray *tracks) {
-    tab_genres_set_tracks(lv->genres, tracks);
+    if (lv->all_tracks) g_ptr_array_unref(lv->all_tracks);
+    lv->all_tracks = tracks ? g_ptr_array_ref(tracks) : NULL;
+    if (lv->pop_genres) tab_genres_set_tracks(lv->genres, lv->all_tracks);
 }
 
 void view_library_select_genre(ViewLibrary *lv, const char *genre) {
@@ -163,5 +215,7 @@ void view_library_free(ViewLibrary *lv) {
     tab_genres_free(lv->genres);
     tab_tracks_free(lv->tracks);
     tab_tracks_free(lv->singles);
+    if (lv->all_tracks) g_ptr_array_unref(lv->all_tracks);
+    g_free(lv->active_section);
     g_free(lv);
 }

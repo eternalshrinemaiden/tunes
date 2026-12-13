@@ -3,6 +3,7 @@
 #include "settings.h"
 #include "track.h"
 #include <glib/gi18n.h>
+#include <glib/gstdio.h>
 #include <gst/gst.h>
 #include <gst/pbutils/pbutils.h>
 
@@ -43,6 +44,14 @@ static gboolean stat_file(const char *path, gint64 *mtime, guint64 *size) {
     return TRUE;
 }
 
+/* Каталог извлечённых обложек. Лежит в каталоге ДАННЫХ, а не кэша: извлечение
+ * стоит чтения тегов всех файлов, а системные уборщики чистят ~/.cache и иначе
+ * удаляют картинки, оставляя library.cache на них ссылаться (и медиатека надолго
+ * остаётся без обложек). */
+static char *cover_dir_path(void) {
+    return g_build_filename(g_get_user_data_dir(), "tunes", "covers", NULL);
+}
+
 /* Извлечение встроенной обложки из GstTagList и сохранение в кэш. Файл обложки
  * именуется хешем содержимого картинки: обложка принадлежит треку (а не альбому),
  * поэтому разные треки одного альбома могут иметь разные обложки. Одинаковые
@@ -64,7 +73,9 @@ static char *extract_and_cache_cover(const GstTagList *tags) {
     }
 
     char *hash = g_compute_checksum_for_data(G_CHECKSUM_SHA256, map.data, map.size);
-    char *dir = g_build_filename(g_get_user_cache_dir(), "tunes", "covers", NULL);
+    /* Файлы дедуплицируются по хешу содержимого: одинаковая картинка у разных
+     * треков переиспользует один и тот же файл. */
+    char *dir = cover_dir_path();
     g_mkdir_with_parents(dir, 0755);
     char *filepath = g_strdup_printf("%s/%s.img", dir, hash);
     g_free(dir);
@@ -89,6 +100,45 @@ static char *extract_and_cache_cover_locked(const GstTagList *tags) {
     char *result = extract_and_cache_cover(tags);
     g_mutex_unlock(&g_cover_mutex);
     return result;
+}
+
+/* Удаляет из каталога обложек файлы, на которые больше не ссылается ни один трек
+ * медиатеки (удалили альбом, сменили обложку и т.п.). Обложки дедуплицируются по
+ * хешу содержимого, поэтому один файл может делить несколько треков: собираем
+ * множество всех используемых путей и удаляем всё остальное.
+ *
+ * Вызывается из фонового потока скана (файловый ввод-вывод вне главного) и
+ * только когда медиатека непустая: если скан не нашёл ни одного файла (папка
+ * временно недоступна, внешний диск не смонтирован), удалять обложки нельзя —
+ * треки вернутся при следующем скане, а картинки были бы потеряны. */
+static void prune_unused_covers(void) {
+    GPtrArray *tracks = cache_snapshot_tracks();
+    if (tracks->len == 0) { g_ptr_array_unref(tracks); return; }
+
+    GHashTable *used = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    for (guint i = 0; i < tracks->len; i++) {
+        Track *t = g_ptr_array_index(tracks, i);
+        if (t->cover_path && *t->cover_path)
+            g_hash_table_add(used, g_strdup(t->cover_path));
+    }
+    g_ptr_array_unref(tracks);
+
+    char *dir = cover_dir_path();
+    GDir *d = g_dir_open(dir, 0, NULL);
+    if (d) {
+        const char *name;
+        while ((name = g_dir_read_name(d)) != NULL) {
+            char *full = g_build_filename(dir, name, NULL);
+            /* Удаляем только обычные файлы и только неиспользуемые. */
+            if (!g_hash_table_contains(used, full) &&
+                g_file_test(full, G_FILE_TEST_IS_REGULAR))
+                g_remove(full);
+            g_free(full);
+        }
+        g_dir_close(d);
+    }
+    g_hash_table_destroy(used);
+    g_free(dir);
 }
 
 /* Извлекает числовой префикс из значения вида "2" или "2/10". */
@@ -451,7 +501,13 @@ static void scan_thread_func(GTask *task, gpointer source_object, gpointer task_
         stat_file(path, &mtime, &size);
 
         Track *cached = cache_lookup_track(uri);
-        if (cached && cached->mtime == mtime && cached->size == size) {
+        /* Файл не изменился, но извлечённая обложка могла исчезнуть (уборщик
+         * кэша, ручное удаление). Паспорт (mtime+size) при этом совпадает, и без
+         * этой проверки обложку никогда не извлечь заново — карточка навсегда
+         * остаётся без картинки. */
+        gboolean cover_missing = cached && cached->cover_path && *cached->cover_path &&
+                                 !g_file_test(cached->cover_path, G_FILE_TEST_EXISTS);
+        if (cached && cached->mtime == mtime && cached->size == size && !cover_missing) {
             results[i] = cached; /* теги не изменились — читать заново не нужно */
         } else {
             track_unref(cached);
@@ -534,6 +590,10 @@ static void scan_thread_func(GTask *task, gpointer source_object, gpointer task_
     g_ptr_array_unref(files);
 
     cache_schedule_flush();
+
+    /* Убираем обложки, на которые больше не ссылается ни один трек. */
+    prune_unused_covers();
+
     g_task_return_pointer(task, tracks, (GDestroyNotify)g_ptr_array_unref);
 }
 

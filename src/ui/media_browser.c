@@ -17,6 +17,11 @@ struct _MediaBrowser {
     GtkStack *stack;
     GtkGridView *grid_view;
     GtkColumnView *col_view;
+    /* Модель для списочного режима подключаем к виду лениво — только при первом
+     * показе списка. Иначе GtkColumnView строит ячейки на каждый элемент, даже
+     * будучи скрытым, и дерево виджетов раздувается (см. ниже). */
+    GtkSelectionModel *col_sel;
+    gboolean col_attached;
     GtkColumnViewColumn *col_cover;
     GtkColumnViewColumn *col_title;
     GtkColumnViewColumn *col_sub;
@@ -388,8 +393,14 @@ static void update_visible_state(MediaBrowser *mb) {
         gtk_stack_set_visible_child_name(mb->stack, "empty");
         return;
     }
-    gtk_stack_set_visible_child_name(mb->stack,
-        menu_viewcontrols_get_mode(mb->controls) == MENU_VIEWCONTROLS_MODE_GRID ? "grid" : "list");
+
+    gboolean grid = menu_viewcontrols_get_mode(mb->controls) == MENU_VIEWCONTROLS_MODE_GRID;
+    /* Подключаем модель к списочному виду только когда список реально показан. */
+    if (!grid && !mb->col_attached && mb->col_sel) {
+        gtk_column_view_set_model(mb->col_view, mb->col_sel);
+        mb->col_attached = TRUE;
+    }
+    gtk_stack_set_visible_child_name(mb->stack, grid ? "grid" : "list");
 }
 
 static void on_store_items_changed(GListModel *model, guint position, guint removed,
@@ -467,7 +478,10 @@ MediaBrowser *media_browser_new(GListStore *store,
                                              g_object_ref(col_sorter));
 
     GtkNoSelection *col_sel = gtk_no_selection_new(G_LIST_MODEL(g_object_ref(mb->sort_model)));
-    gtk_column_view_set_model(mb->col_view, GTK_SELECTION_MODEL(col_sel));
+    /* Модель не подключаем сразу: подключим при первом показе списка (см.
+     * update_visible_state), чтобы скрытый списочный вид не строил ячейки. */
+    mb->col_sel = GTK_SELECTION_MODEL(col_sel);
+    g_object_ref_sink(mb->col_sel);
 
     /* Сетка */
     GtkNoSelection *grid_sel = gtk_no_selection_new(G_LIST_MODEL(g_object_ref(mb->sort_model)));
@@ -556,6 +570,7 @@ void media_browser_free(MediaBrowser *mb) {
     if (mb->col_sub) g_object_unref(mb->col_sub);
     if (mb->col_year) g_object_unref(mb->col_year);
     if (mb->sort_model) g_object_unref(mb->sort_model);
+    if (mb->col_sel) g_object_unref(mb->col_sel);
     if (mb->store) g_object_unref(mb->store);
     g_free(mb);
 }

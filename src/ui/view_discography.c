@@ -9,7 +9,7 @@
 /* Обложка альбома в списке релизов. */
 #define VIEW_DISCOGRAPHY_ALBUM_COVER 120
 /* Обложка сингла в списке релизов. */
-#define VIEW_DISCOGRAPHY_SINGLE_COVER 40
+#define VIEW_DISCOGRAPHY_SINGLE_COVER 120
 
 /* ===== вспомогательное форматирование ===== */
 
@@ -354,8 +354,7 @@ static void ensure_discog_css(void) {
     if (loaded) return;
     loaded = TRUE;
 
-    GtkCssProvider *css = gtk_css_provider_new();
-    gtk_css_provider_load_from_string(css,
+    ui_css_add(
         /* Фон и подсветку наведения/нажатия рисуем на самой карточке
          * (.discog-host на .discog-card), ограниченной по ширине и
          * отцентрованной внутри строки. Сама строка GtkListView растянута на
@@ -447,10 +446,6 @@ static void ensure_discog_css(void) {
         "  background-color: transparent;"
         "  background-image: none;"
         "}");
-    gtk_style_context_add_provider_for_display(gdk_display_get_default(),
-                                               GTK_STYLE_PROVIDER(css),
-                                               GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-    g_object_unref(css);
 }
 
 /* ===== построение строк ===== */

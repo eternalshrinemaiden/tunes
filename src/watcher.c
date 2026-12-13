@@ -280,13 +280,17 @@ static void process_file(Watcher *w, const char *uri) {
         return;
     }
 
-    gint64 cached_mtime = 0;
-    guint64 cached_size = 0;
-    if (cache_lookup_meta(uri, &cached_mtime, &cached_size) &&
-        cached_mtime == mtime && cached_size == size) {
+    /* Паспорт (mtime+size) совпал, но обложка могла исчезнуть — тогда перечитываем
+     * теги, чтобы извлечь её заново (см. ту же проверку в scanner.c). */
+    Track *cached = cache_lookup_track(uri);
+    gboolean cover_missing = cached && cached->cover_path && *cached->cover_path &&
+                             !g_file_test(cached->cover_path, G_FILE_TEST_EXISTS);
+    if (cached && cached->mtime == mtime && cached->size == size && !cover_missing) {
+        track_unref(cached);
         g_free(path); /* паспорт совпал — теги перечитывать не нужно */
         return;
     }
+    track_unref(cached);
 
     GstDiscoverer *discoverer = worker_discoverer();
     Track *track = discoverer ? scanner_discover_file(discoverer, path) : NULL;

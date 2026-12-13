@@ -232,18 +232,13 @@ static void ensure_search_css(void) {
     if (loaded) return;
     loaded = TRUE;
 
-    GtkCssProvider *css = gtk_css_provider_new();
-    gtk_css_provider_load_from_string(css,
+    ui_css_add(
         ".search-chip { border-radius: 999px; }"
         ".search-chip:checked {"
         "  background-color: @accent_bg_color;"
         "  color: @accent_fg_color;"
         "}"
         ".search-track-playing { color: @accent_color; }");
-    gtk_style_context_add_provider_for_display(gdk_display_get_default(),
-                                               GTK_STYLE_PROVIDER(css),
-                                               GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-    g_object_unref(css);
 }
 
 static void container_clear(GtkWidget *container) {
