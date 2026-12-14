@@ -114,17 +114,17 @@ Sidebar *sidebar_new(const SidebarCallbacks *callbacks, gpointer user_data) {
     append_header(sidebar, _("Обзор"), NULL);
     append_row(sidebar, "recently-added", _("Недавно добавленные"),
                "document-open-recent-symbolic");
-    append_row(sidebar, "new-releases", _("Новые релизы"), "starred-symbolic");
+    append_row(sidebar, "new-releases", _("Новые релизы"), "fire-symbolic");
 
     /* «Медиатека»: полные списки треков, релизов, исполнителей и жанров. */
     append_header(sidebar, _("Медиатека"), NULL);
     append_row(sidebar, "tracks", _("Треки"), "folder-music-symbolic");
-    append_row(sidebar, "albums", _("Альбомы"), "media-optical-symbolic");
-    append_row(sidebar, "singles", _("Синглы"), "audio-x-generic-symbolic");
-    append_row(sidebar, "artists", _("Исполнители"), "system-users-symbolic");
+    append_row(sidebar, "albums", _("Альбомы"), "cd-symbolic");
+    append_row(sidebar, "singles", _("Синглы"), "cd-single-symbolic");
+    append_row(sidebar, "artists", _("Исполнители"), "people-symbolic");
     append_row(sidebar, "album-artists", _("Исполнители альбомов"),
-               "system-users-symbolic");
-    append_row(sidebar, "genres", _("Жанры"), "tag-symbolic");
+               "people-cd-symbolic");
+    append_row(sidebar, "genres", _("Жанры"), "symbols-symbolic");
 
     /* «Любимое»: избранные треки, альбомы и исполнители. Строку «Треки»
      * добавляет раздел плейлистов — «Любимые треки» это плейлист на диске,
@@ -132,9 +132,9 @@ Sidebar *sidebar_new(const SidebarCallbacks *callbacks, gpointer user_data) {
     GtkWidget *favorites_header = ui_create_sidebar_section_header(_("Любимое"), NULL);
     g_object_set_data(G_OBJECT(favorites_header), "sidebar-role", "favorites-header");
     gtk_list_box_append(sidebar->list, favorites_header);
-    append_row(sidebar, "favorite-albums", _("Альбомы"), "tunes-heart-filled-symbolic");
+    append_row(sidebar, "favorite-albums", _("Альбомы"), "cd-heart-symbolic");
     append_row(sidebar, "favorite-artists", _("Исполнители"),
-               "tunes-heart-filled-symbolic");
+               "people-heart-symbolic");
 
     /* «Плейлисты» с кнопкой создания справа. Роль строки-подзаголовка отмечена
      * в данных, чтобы раздел плейлистов знал, куда добавлять строки. */

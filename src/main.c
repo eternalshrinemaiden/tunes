@@ -63,7 +63,8 @@ static void on_activate(AdwApplication *app, gpointer user_data) {
         return;
     }
 
-    /* Иконки-сердечки (контур/закрашенное) лежат в ресурсах приложения. */
+    /* Собственные символические иконки (сердечки, звезда «Любимого», разделы
+     * сайдбара) лежат в ресурсах приложения. */
     gtk_icon_theme_add_resource_path(
         gtk_icon_theme_get_for_display(gdk_display_get_default()),
         RESOURCE_PREFIX "/icons");

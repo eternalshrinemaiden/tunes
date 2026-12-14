@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   gpa:rendering="symbolic"
+   width="16"
+   height="16"
+   gpa:version="1"
+   gpa:state="0"
+   gpa:state-names="outline empty"
+   version="1.1"
+   id="svg1"
+   sodipodi:docname="people-cd-symbolic.svg"
+   inkscape:version="1.4.4 (dcaf3e7d9e, 2026-05-05)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg"
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   xmlns:cc="http://creativecommons.org/ns#"
+   xmlns:dc="http://purl.org/dc/elements/1.1/"
+   xmlns:gpa="https://www.gtk.org/grappa">
+  <defs
+     id="defs1" />
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#505050"
+     bordercolor="#ffffff"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="1"
+     inkscape:deskcolor="#505050"
+     inkscape:zoom="35.355339"
+     inkscape:cx="8.6408449"
+     inkscape:cy="7.2690577"
+     inkscape:window-width="1920"
+     inkscape:window-height="1011"
+     inkscape:window-x="0"
+     inkscape:window-y="0"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg1" />
+  <path
+     id="person"
+     fill="none"
+     stroke="#000000"
+     stroke-width="2.06441"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     d="m 4.9040529,9.6176271 h -0.92069 c -1.5961993,0 -2.8901695,1.2939699 -2.8901695,2.8901699 M 5.1535597,8.0314609 C 4.1335363,7.5851672 3.2608205,6.4670017 3.2608205,5.2823729 c 0,-1.5961993 1.2939702,-2.8901695 2.8901695,-2.8901695 1.0955807,0 2.0487999,0.6096193 2.5389416,1.5081524"
+     class="transparent-fill foreground-stroke"
+     gpa:stroke="foreground"
+     gpa:stroke-minwidth="25%"
+     gpa:stroke-maxwidth="150%"
+     sodipodi:nodetypes="csccssc" />
+  <g
+     transform="matrix(1.0434286,0,0,1.0434286,6.87,5.365)"
+     id="g1">
+    <path
+       id="badge-cd"
+       fill="none"
+       stroke="#000000"
+       stroke-width="1.5"
+       stroke-linecap="round"
+       stroke-linejoin="round"
+       d="M 8,4.375 C 8,6.37716 6.37716,8 4.375,8 2.37284,8 0.75,6.37716 0.75,4.375 0.75,2.37284 2.37284,0.75 4.375,0.75 6.37716,0.75 8,2.37284 8,4.375 Z"
+       class="transparent-fill foreground-stroke"
+       gpa:stroke="foreground"
+       gpa:stroke-minwidth="25%"
+       gpa:stroke-maxwidth="200%" />
+    <path
+       id="badge-cd-hole"
+       fill="none"
+       stroke="#000000"
+       stroke-width="1.25"
+       stroke-linecap="round"
+       stroke-linejoin="round"
+       d="m 5.625,4.375 c 0,0.69035 -0.55965,1.25 -1.25,1.25 -0.69036,0 -1.25,-0.55965 -1.25,-1.25 0,-0.69036 0.55964,-1.25 1.25,-1.25 0.69035,0 1.25,0.55964 1.25,1.25 z"
+       class="transparent-fill foreground-stroke"
+       gpa:stroke="foreground"
+       gpa:stroke-minwidth="25%"
+       gpa:stroke-maxwidth="200%" />
+  </g>
+  <metadata
+     id="metadata1">
+    <rdf:RDF>
+      <cc:Work>
+        <cc:license
+           rdf:resource="https://creativecommons.org/publicdomain/zero/1.0/" />
+        <dc:subject>
+          <rdf:Bag>
+            <rdf:li>album artist person cd</rdf:li>
+          </rdf:Bag>
+        </dc:subject>
+        <dc:creator>
+          <cc:Agent>
+            <dc:title>Jakub Steiner</dc:title>
+          </cc:Agent>
+        </dc:creator>
+      </cc:Work>
+    </rdf:RDF>
+  </metadata>
+</svg>

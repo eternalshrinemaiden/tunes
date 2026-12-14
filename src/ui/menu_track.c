@@ -92,9 +92,9 @@ static void update_favorite_button(GtkWidget *btn) {
     gtk_widget_set_sensitive(btn, kind != FAV_TRACK ||
                                   g_object_get_data(G_OBJECT(btn), "fav-uri") != NULL);
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(btn), favorite);
-    /* Закрашенное красное сердечко для «Любимых», контурное — для остальных. */
+    /* Закрашенное сердце для «Любимых», полупрозрачный контур — для остальных. */
     gtk_button_set_icon_name(GTK_BUTTON(btn),
-        favorite ? "tunes-heart-filled-symbolic" : "tunes-heart-outline-symbolic");
+        favorite ? "heart-alt-symbolic" : "no-heart-alt-symbolic");
     if (favorite) {
         gtk_widget_add_css_class(btn, "tunes-favorite");
     } else {
@@ -154,7 +154,7 @@ GtkWidget *track_favorite_button_new(const char *uri) {
     ensure_favorite_css();
 
     GtkWidget *btn = gtk_toggle_button_new();
-    gtk_button_set_icon_name(GTK_BUTTON(btn), "tunes-heart-outline-symbolic");
+    gtk_button_set_icon_name(GTK_BUTTON(btn), "no-heart-alt-symbolic");
     gtk_widget_add_css_class(btn, "flat");
     gtk_widget_set_valign(btn, GTK_ALIGN_CENTER);
     gtk_widget_set_tooltip_text(btn, _("Добавить в любимые"));
@@ -174,7 +174,7 @@ static GtkWidget *create_entity_favorite_button(int kind) {
     ensure_favorite_css();
 
     GtkWidget *btn = gtk_toggle_button_new();
-    gtk_button_set_icon_name(GTK_BUTTON(btn), "tunes-heart-outline-symbolic");
+    gtk_button_set_icon_name(GTK_BUTTON(btn), "no-heart-alt-symbolic");
     gtk_widget_add_css_class(btn, "flat");
     gtk_widget_set_valign(btn, GTK_ALIGN_CENTER);
     gtk_widget_set_tooltip_text(btn, _("Добавить в любимые"));

@@ -292,7 +292,7 @@ static void rebuild_sidebar(TabPlaylist *pv) {
      * сразу под заголовком, выше «Альбомов» и «Исполнителей». */
     if (fav) {
         GtkWidget *row = ui_create_sidebar_row("playlists", _("Треки"),
-                                               "emote-love-symbolic");
+                                               "heart-alt-symbolic");
         g_object_set_data(G_OBJECT(row), "playlist-row", GINT_TO_POINTER(1));
         g_object_set_data_full(G_OBJECT(row), "playlist-path",
                                g_strdup(fav->path), g_free);
@@ -307,7 +307,7 @@ static void rebuild_sidebar(TabPlaylist *pv) {
         Playlist *pl = g_ptr_array_index(pv->playlists, i);
         if (pl->favorite) continue;
         GtkWidget *row = ui_create_sidebar_row("playlists", pl->name,
-                                               "view-list-symbolic");
+                                               "music-playlist-symbolic");
         g_object_set_data(G_OBJECT(row), "playlist-row", GINT_TO_POINTER(1));
         g_object_set_data_full(G_OBJECT(row), "playlist-path",
                                g_strdup(pl->path), g_free);

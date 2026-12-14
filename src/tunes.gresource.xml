@@ -1,8 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
-  <!-- Свои символические иконки-сердечки (в Adwaita нет контурного варианта). -->
+  <!-- Собственные символические иконки: сердечки «Любимых» из Adwaita не имеют
+   * контурного варианта, остальные подобраны под разделы сайдбара. -->
   <gresource prefix="/org/svyata/tunes">
-    <file>icons/tunes-heart-outline-symbolic.svg</file>
-    <file>icons/tunes-heart-filled-symbolic.svg</file>
+    <file>icons/cd-symbolic.svg</file>
+    <file>icons/fire-symbolic.svg</file>
+    <file>icons/cd-single-symbolic.svg</file>
+    <file>icons/music-playlist-symbolic.svg</file>
+    <file>icons/no-heart-alt-symbolic.svg</file>
+    <file>icons/heart-alt-symbolic.svg</file>
+    <file>icons/people-symbolic.svg</file>
+    <file>icons/people-cd-symbolic.svg</file>
+    <file>icons/people-heart-symbolic.svg</file>
+    <file>icons/cd-heart-symbolic.svg</file>
+    <file>icons/symbols-symbolic.svg</file>
   </gresource>
 </gresources>
