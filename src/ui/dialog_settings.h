@@ -5,7 +5,8 @@
 typedef enum {
     DIALOG_SETTINGS_CATEGORY_ARTISTS,
     DIALOG_SETTINGS_CATEGORY_GENRES,
-    DIALOG_SETTINGS_CATEGORY_FOLDERS
+    DIALOG_SETTINGS_CATEGORY_FOLDERS,
+    DIALOG_SETTINGS_CATEGORY_APPEARANCE
 } DialogSettingsCategory;
 
 /* Обратный вызов при изменении настроек. Вызывается после сохранения с

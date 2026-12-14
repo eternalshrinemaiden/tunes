@@ -216,6 +216,60 @@ static void build_playback_section(AdwPreferencesPage *page) {
     adw_preferences_page_add(page, group);
 }
 
+/* ===== внешний вид ===== */
+
+typedef struct {
+    void (*set)(gboolean);
+    DialogSettingsChangedCallback on_changed;
+    gpointer user_data;
+} AppearanceCtx;
+
+static void on_appearance_notify(GObject *obj, GParamSpec *pspec, gpointer data) {
+    (void)pspec;
+    AppearanceCtx *ctx = data;
+    ctx->set(adw_switch_row_get_active(ADW_SWITCH_ROW(obj)));
+    if (ctx->on_changed) ctx->on_changed(DIALOG_SETTINGS_CATEGORY_APPEARANCE, ctx->user_data);
+}
+
+/* Переключатель, который сохраняет значение через готовый сеттер настроек и
+ * уведомляет окно об изменении категории «Внешний вид». */
+static AdwSwitchRow *make_appearance_switch(const char *title, gboolean initial,
+                                            void (*set)(gboolean),
+                                            DialogSettingsChangedCallback on_changed,
+                                            gpointer user_data) {
+    AdwSwitchRow *row = ADW_SWITCH_ROW(adw_switch_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), title);
+    adw_switch_row_set_active(row, initial);
+
+    AppearanceCtx *ctx = g_new0(AppearanceCtx, 1);
+    ctx->set = set;
+    ctx->on_changed = on_changed;
+    ctx->user_data = user_data;
+    g_signal_connect_data(row, "notify::active", G_CALLBACK(on_appearance_notify),
+                          ctx, free_closure_ctx, 0);
+    return row;
+}
+
+/* Секция «Внешний вид»: размытый фон на основе обложки играющего трека — у всего
+ * окна (медиатека, диалоги, меню) и отдельно у плеера. */
+static void build_appearance_section(AdwPreferencesPage *page,
+                                     DialogSettingsChangedCallback on_changed,
+                                     gpointer user_data) {
+    AdwPreferencesGroup *group = ADW_PREFERENCES_GROUP(adw_preferences_group_new());
+    adw_preferences_group_set_title(group, _("Внешний вид"));
+    adw_preferences_group_set_description(group,
+        _("Размытый фон на основе обложки играющего трека."));
+
+    adw_preferences_group_add(group, GTK_WIDGET(
+        make_appearance_switch(_("Размытие окна"), settings_window_blur(),
+                               settings_set_window_blur, on_changed, user_data)));
+    adw_preferences_group_add(group, GTK_WIDGET(
+        make_appearance_switch(_("Размытие плеера"), settings_player_blur(),
+                               settings_set_player_blur, on_changed, user_data)));
+
+    adw_preferences_page_add(page, group);
+}
+
 /* ===== внешний редактор тегов ===== */
 
 typedef struct {
@@ -532,6 +586,9 @@ static void dialog_settings_build(GtkWindow *parent,
 
     /* --------------------- Воспроизведение ---------------------- */
     build_playback_section(page);
+
+    /* ----------------------- Внешний вид ------------------------- */
+    build_appearance_section(page, on_changed, user_data);
 
     /* --------------------- Папки медиатеки ----------------------- */
     build_folders_section(page, parent, on_changed, user_data);

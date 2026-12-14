@@ -2,15 +2,17 @@
 #include "view_queue.h"
 #include "track.h"
 #include "ui_helpers.h"
+#include "settings.h"
 #include <glib/gi18n.h>
 #include <gst/gst.h>
 
 #define COVER_SIZE 64            /* обложка в нижнем баре */
 #define FULL_COVER_SIZE 256      /* обложка полноэкранного плеера (декод ×2) */
 
-/* Размытый фон бара на основе обложки трека. */
+/* Размытый фон бара на основе обложки трека. Коэффициенты — свои у плеера,
+ * независимо от фона окна (WINDOW_BACKGROUND_* в ui_helpers.c). */
 #define BACKGROUND_SIZE 96
-#define BACKGROUND_BLUR 84.0
+#define BACKGROUND_BLUR 84.0         /* радиус размытия фона бара/шторки */
 #define BACKGROUND_SCRIM 0.60        /* затемнение/подсветка в тёмной теме */
 #define BACKGROUND_SCRIM_LIGHT 0.80  /* белая подсветка в светлой теме */
 
@@ -61,6 +63,7 @@ struct _BarPlayer {
     gboolean is_seeking;
     gboolean pointer_down;
     gboolean updating_controls;
+    gboolean blur_enabled;   /* рисовать ли размытый фон на основе обложки */
 
     gint64 last_range_ns;   /* последняя заданная длительность ползунка перемотки:
                              * set_range дёргаем только при её смене, а не 4 раза/с */
@@ -279,42 +282,17 @@ static void tunes_bar_player_root_allocate(GtkWidget *widget, int width, int hei
 }
 
 /* Рисуем размытую обложку ПОД дочерними виджетами: сначала фон, затем
- * штатная отрисовка GtkWidget (CSS-фон + дети). */
+ * штатная отрисовка GtkWidget (CSS-фон + дети). Общая отрисовка фона — в
+ * ui_snapshot_cover_backdrop (тот же фон и у всего окна). */
 static void tunes_bar_player_root_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
     TunesBarPlayerRoot *self = TUNES_BAR_PLAYER_ROOT(widget);
 
     if (self->background) {
-        int width = gtk_widget_get_width(widget);
-        int height = gtk_widget_get_height(widget);
-
-        if (width > 0 && height > 0) {
-            int tw = gdk_texture_get_width(self->background);
-            int th = gdk_texture_get_height(self->background);
-
-            graphene_rect_t bounds;
-            double tex_ratio = (double)tw / (double)th;
-            double area_ratio = (double)width / (double)height;
-            if (tex_ratio > area_ratio) {
-                double bw = height * tex_ratio;
-                bounds = GRAPHENE_RECT_INIT((width - bw) / 2.0, 0, bw, height);
-            } else {
-                double bh = width / tex_ratio;
-                bounds = GRAPHENE_RECT_INIT(0, (height - bh) / 2.0, width, bh);
-            }
-
-            gtk_snapshot_push_blur(snapshot, BACKGROUND_BLUR);
-            gtk_snapshot_append_texture(snapshot, self->background, &bounds);
-            gtk_snapshot_pop(snapshot);
-
-            /* Светлая тема использует тёмный текст, поэтому затемнять фон
-             * чёрным нельзя — поверх размытой обложки кладём белую подсветку,
-             * чтобы передний план оставался читаемым. */
-            gboolean dark = adw_style_manager_get_dark(adw_style_manager_get_default());
-            graphene_rect_t full = GRAPHENE_RECT_INIT(0, 0, width, height);
-            GdkRGBA scrim = dark ? (GdkRGBA){ 0.0, 0.0, 0.0, BACKGROUND_SCRIM }
-                                 : (GdkRGBA){ 1.0, 1.0, 1.0, BACKGROUND_SCRIM_LIGHT };
-            gtk_snapshot_append_color(snapshot, &scrim, &full);
-        }
+        ui_snapshot_cover_backdrop(snapshot, self->background,
+                                   gtk_widget_get_width(widget),
+                                   gtk_widget_get_height(widget),
+                                   BACKGROUND_BLUR, BACKGROUND_SCRIM,
+                                   BACKGROUND_SCRIM_LIGHT);
     }
 
     GTK_WIDGET_CLASS(tunes_bar_player_root_parent_class)->snapshot(widget, snapshot);
@@ -871,7 +849,7 @@ static void set_cover(BarPlayer *pb, const char *path) {
     /* Обновляем размытый фон на основе новой обложки. */
     TunesBarPlayerRoot *root = TUNES_BAR_PLAYER_ROOT(pb->widget);
     g_clear_object(&root->background);
-    if (path && *path) {
+    if (pb->blur_enabled && path && *path) {
         root->background = ui_create_cover_texture(path, BACKGROUND_SIZE);
     }
     gtk_widget_queue_draw(pb->widget);
@@ -881,6 +859,7 @@ BarPlayer *bar_player_new(Player *player, BarPlayerVariant variant) {
     BarPlayer *pb = g_new0(BarPlayer, 1);
     pb->player = player;
     pb->variant = variant;
+    pb->blur_enabled = settings_player_blur();
 
     TunesBarPlayerRoot *root = g_object_new(TUNES_TYPE_BAR_PLAYER_ROOT, NULL);
     root->bar = pb;
@@ -941,6 +920,23 @@ static void update_menu_track(BarPlayer *pb) {
         track_favorite_button_set_uri(pb->favorite_btn, cur ? cur->uri : NULL);
         gtk_widget_set_visible(pb->favorite_btn, cur != NULL);
     }
+}
+
+/* Включает/выключает размытый фон бара/шторки: при выключении текстура фона
+ * освобождается (снимок тогда ничего не рисует за детьми), при включении —
+ * пересоздаётся из текущей обложки. */
+void bar_player_set_blur_enabled(BarPlayer *pb, gboolean enabled) {
+    if (!pb) return;
+    enabled = enabled != FALSE;
+    if (pb->blur_enabled == enabled) return;
+    pb->blur_enabled = enabled;
+
+    TunesBarPlayerRoot *root = TUNES_BAR_PLAYER_ROOT(pb->widget);
+    g_clear_object(&root->background);
+    if (enabled && pb->cover_path && *pb->cover_path) {
+        root->background = ui_create_cover_texture(pb->cover_path, BACKGROUND_SIZE);
+    }
+    gtk_widget_queue_draw(pb->widget);
 }
 
 void bar_player_refresh(BarPlayer *pb) {

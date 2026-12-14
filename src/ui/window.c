@@ -36,10 +36,12 @@ typedef struct {
     AdwOverlaySplitView *queue_split_view;
     GtkStack *content_stack;
     Sidebar *sidebar;
+    GtkWidget *blur_backdrop; /* фон окна: размытая обложка играющего трека */
 
     GSimpleAction *refresh_action;
 
     GtkWidget *window;
+    gboolean blur_on; /* сейчас ли к окну привязан «акриловый» CSS-класс */
 
     Player *player;
     AppState *state;
@@ -105,6 +107,28 @@ static gboolean tracks_equal(GPtrArray *a, GPtrArray *b) {
     return TRUE;
 }
 
+/* Приводит фон окна к настройке: рисует размытую обложку играющего трека и
+ * включает «акриловую» полупрозрачность поверхностей ровно когда есть что
+ * размывать (настройка включена и у трека есть обложка) — без обложки окно
+ * выглядит как обычно, чтобы полупрозрачные поверхности не просвечивали впустую.
+ * Для частых вызовов (обновления плеера) операции дешёвы: сеттеры гасят повторы,
+ * а CSS-класс переключается только при смене состояния. */
+static void window_update_blur(WindowState *ws) {
+    if (!ws->blur_backdrop) return;
+    gboolean enabled = settings_window_blur();
+    Track *cur = player_get_current_track(ws->player);
+    const char *cover = (enabled && cur) ? cur->cover_path : NULL;
+
+    ui_blur_backdrop_set_enabled(ws->blur_backdrop, enabled);
+    ui_blur_backdrop_set_cover(ws->blur_backdrop, cover);
+
+    gboolean on = enabled && cover && *cover;
+    if (on != ws->blur_on) {
+        ws->blur_on = on;
+        ui_window_blur_apply(ws->window, on);
+    }
+}
+
 static void on_player_updated(Player *player, gpointer user_data) {
     WindowState *ws = user_data;
     /* Эквалайзеры в списках анимируются только во время воспроизведения. */
@@ -142,6 +166,9 @@ static void on_player_updated(Player *player, gpointer user_data) {
         tab_playlist_refresh_playing(ws->tab_playlist, uri);
         tab_search_refresh_playing(ws->tab_search, uri);
     }
+
+    /* Фон всего окна — размытая обложка играющего трека. */
+    window_update_blur(ws);
 }
 
 void main_window_set_tracks(GtkWidget *window, GPtrArray *tracks) {
@@ -355,6 +382,14 @@ static void on_shortcuts_action(GSimpleAction *action, GVariant *param, gpointer
 
 static void on_settings_changed(DialogSettingsCategory category, gpointer user_data) {
     WindowState *ws = user_data;
+    /* Внешний вид: размытый фон окна и плеера можно включать/выключать на лету. */
+    if (category == DIALOG_SETTINGS_CATEGORY_APPEARANCE) {
+        window_update_blur(ws);
+        gboolean player_blur = settings_player_blur();
+        bar_player_set_blur_enabled(ws->bar_player, player_blur);
+        bar_player_set_blur_enabled(ws->full_player, player_blur);
+        return;
+    }
     /* Изменение списка папок требует полного пересмотра медиатеки: переводим
      * слежение на новый набор папок, перечитываем плейлисты (их поиск тоже
      * идёт по папкам медиатеки) и запускаем пересканирование. */
@@ -916,7 +951,13 @@ g_value_unset(&mobile_val);
 GtkWidget *root_overlay = gtk_overlay_new();
 gtk_overlay_set_child(GTK_OVERLAY(root_overlay), GTK_WIDGET(ws->bottom_sheet));
 ui_set_cover_viewer_host(GTK_OVERLAY(root_overlay));
-adw_application_window_set_content(win, root_overlay);
+
+/* Размытая обложка играющего трека служит фоном всего окна: оборачиваем оверлей
+ * в контейнер, рисующий размытую обложку под содержимым. Начальное состояние
+ * (настройка + отсутствие трека) выставляет window_update_blur. */
+ws->blur_backdrop = ui_create_blur_backdrop(root_overlay);
+adw_application_window_set_content(win, ws->blur_backdrop);
+window_update_blur(ws);
 
 /* Минимальная высота окна: плеер-шторка не рассчитана на совсем низкие окна.
  * Ширину 360 сохраняем (значение по умолчанию у AdwApplicationWindow). */

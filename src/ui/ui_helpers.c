@@ -141,6 +141,181 @@ GtkWidget *ui_create_fixed_size_bin(GtkWidget *child, int size) {
     return GTK_WIDGET(bin);
 }
 
+/* ================= размытый фон окна =================
+ * Под содержимым рисуется растянутая по площади обложка играющего трека, поверх —
+ * затемнение (тёмная тема) или подсветка (светлая), чтобы передний план оставался
+ * читаемым. Контейнер оборачивает содержимое всего окна, поэтому обложка служит
+ * фоном и медиатеки, а «акриловые» (полупрозрачные) поверхности диалогов и меню
+ * просвечивают её сквозь себя.
+ *
+ * Коэффициенты фона окна заданы здесь и НЕ зависят от коэффициентов бара плеера
+ * (те — BACKGROUND_* в bar_player.c): оба используют общий помощник
+ * ui_snapshot_cover_backdrop() со своим радиусом размытия. */
+#define WINDOW_BACKGROUND_SIZE 96           /* размер декодирования обложки, px */
+#define WINDOW_BACKGROUND_BLUR 100.0         /* коэффициент (радиус) размытия фона окна */
+#define WINDOW_BACKGROUND_SCRIM 0.60        /* затемнение в тёмной теме */
+#define WINDOW_BACKGROUND_SCRIM_LIGHT 0.80  /* подсветка в светлой теме */
+
+/* Общий приём отрисовки обложки-фона для фона окна и бара плеера. Растягивает
+ * текстуру «cover»-масштабом (заполняет площадь, обрезая края) и размывает её
+ * на blur пиксель средствами снимка. Радиус задаёт вызывающий, поэтому фон окна
+ * (WINDOW_BACKGROUND_BLUR) и бар плеера (BACKGROUND_BLUR) настраиваются отдельно;
+ * blur == 0 рисует текстуру как есть. Поверх кладёт затемнение (тёмная тема) либо
+ * подсветку (светлая). */
+void ui_snapshot_cover_backdrop(GtkSnapshot *snapshot, GdkTexture *texture,
+                                int width, int height, double blur,
+                                double dark_scrim, double light_scrim) {
+    if (!texture || width <= 0 || height <= 0) return;
+
+    int tw = gdk_texture_get_width(texture);
+    int th = gdk_texture_get_height(texture);
+
+    graphene_rect_t bounds;
+    double tex_ratio = (double)tw / (double)th;
+    double area_ratio = (double)width / (double)height;
+    if (tex_ratio > area_ratio) {
+        double bw = height * tex_ratio;
+        bounds = GRAPHENE_RECT_INIT((width - bw) / 2.0, 0, bw, height);
+    } else {
+        double bh = width / tex_ratio;
+        bounds = GRAPHENE_RECT_INIT(0, (height - bh) / 2.0, width, bh);
+    }
+
+    if (blur > 0.0) {
+        gtk_snapshot_push_blur(snapshot, blur);
+        gtk_snapshot_append_texture(snapshot, texture, &bounds);
+        gtk_snapshot_pop(snapshot);
+    } else {
+        gtk_snapshot_append_texture(snapshot, texture, &bounds);
+    }
+
+    gboolean dark = adw_style_manager_get_dark(adw_style_manager_get_default());
+    graphene_rect_t full = GRAPHENE_RECT_INIT(0, 0, width, height);
+    GdkRGBA scrim = dark ? (GdkRGBA){ 0.0, 0.0, 0.0, dark_scrim }
+                         : (GdkRGBA){ 1.0, 1.0, 1.0, light_scrim };
+    gtk_snapshot_append_color(snapshot, &scrim, &full);
+}
+
+#define TUNES_TYPE_BLUR_BACKDROP (tunes_blur_backdrop_get_type())
+G_DECLARE_FINAL_TYPE(TunesBlurBackdrop, tunes_blur_backdrop, TUNES, BLUR_BACKDROP, GtkWidget)
+
+struct _TunesBlurBackdrop {
+    GtkWidget parent_instance;
+    GtkWidget *child;
+    GdkTexture *background;
+    char *cover_path;
+    gboolean enabled;
+};
+
+G_DEFINE_FINAL_TYPE(TunesBlurBackdrop, tunes_blur_backdrop, GTK_TYPE_WIDGET)
+
+static void tunes_blur_backdrop_measure(GtkWidget *widget, GtkOrientation orientation,
+                                        int for_size, int *minimum, int *natural,
+                                        int *minimum_baseline, int *natural_baseline) {
+    TunesBlurBackdrop *self = TUNES_BLUR_BACKDROP(widget);
+    if (self->child) {
+        gtk_widget_measure(self->child, orientation, for_size,
+                           minimum, natural, minimum_baseline, natural_baseline);
+    } else {
+        if (minimum) *minimum = 0;
+        if (natural) *natural = 0;
+        if (minimum_baseline) *minimum_baseline = -1;
+        if (natural_baseline) *natural_baseline = -1;
+    }
+}
+
+static void tunes_blur_backdrop_allocate(GtkWidget *widget, int width, int height, int baseline) {
+    TunesBlurBackdrop *self = TUNES_BLUR_BACKDROP(widget);
+    if (self->child) {
+        gtk_widget_allocate(self->child, width, height, baseline, NULL);
+    }
+}
+
+/* Перерисовывает размытый фон под текущую обложку и состояние включённости. */
+static void blur_backdrop_refresh_background(TunesBlurBackdrop *self) {
+    g_clear_object(&self->background);
+    if (self->enabled && self->cover_path && *self->cover_path) {
+        self->background = ui_create_cover_texture(self->cover_path, WINDOW_BACKGROUND_SIZE);
+    }
+    gtk_widget_queue_draw(GTK_WIDGET(self));
+}
+
+static void tunes_blur_backdrop_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
+    TunesBlurBackdrop *self = TUNES_BLUR_BACKDROP(widget);
+
+    if (self->enabled && self->background) {
+        ui_snapshot_cover_backdrop(snapshot, self->background,
+                                   gtk_widget_get_width(widget),
+                                   gtk_widget_get_height(widget),
+                                   WINDOW_BACKGROUND_BLUR, WINDOW_BACKGROUND_SCRIM,
+                                   WINDOW_BACKGROUND_SCRIM_LIGHT);
+    }
+
+    GTK_WIDGET_CLASS(tunes_blur_backdrop_parent_class)->snapshot(widget, snapshot);
+}
+
+static void tunes_blur_backdrop_dispose(GObject *object) {
+    TunesBlurBackdrop *self = TUNES_BLUR_BACKDROP(object);
+    g_clear_pointer(&self->child, gtk_widget_unparent);
+    g_clear_object(&self->background);
+    g_clear_pointer(&self->cover_path, g_free);
+    G_OBJECT_CLASS(tunes_blur_backdrop_parent_class)->dispose(object);
+}
+
+static void tunes_blur_backdrop_class_init(TunesBlurBackdropClass *klass) {
+    GObjectClass *object_class = G_OBJECT_CLASS(klass);
+    object_class->dispose = tunes_blur_backdrop_dispose;
+
+    GtkWidgetClass *widget_class = GTK_WIDGET_CLASS(klass);
+    widget_class->snapshot = tunes_blur_backdrop_snapshot;
+}
+
+static void tunes_blur_backdrop_init(TunesBlurBackdrop *self) {
+    self->child = NULL;
+    self->background = NULL;
+    self->cover_path = NULL;
+    self->enabled = TRUE;
+
+    GtkLayoutManager *layout = gtk_custom_layout_new(NULL,
+        tunes_blur_backdrop_measure, tunes_blur_backdrop_allocate);
+    gtk_widget_set_layout_manager(GTK_WIDGET(self), layout);
+}
+
+GtkWidget *ui_create_blur_backdrop(GtkWidget *child) {
+    TunesBlurBackdrop *self = g_object_new(TUNES_TYPE_BLUR_BACKDROP, NULL);
+    if (child) {
+        self->child = child;
+        gtk_widget_set_parent(child, GTK_WIDGET(self));
+    }
+    return GTK_WIDGET(self);
+}
+
+void ui_blur_backdrop_set_cover(GtkWidget *backdrop, const char *cover_path) {
+    if (!backdrop || !TUNES_IS_BLUR_BACKDROP(backdrop)) return;
+    TunesBlurBackdrop *self = TUNES_BLUR_BACKDROP(backdrop);
+    if (g_strcmp0(self->cover_path, cover_path) == 0) return;
+    g_free(self->cover_path);
+    self->cover_path = g_strdup(cover_path);
+    blur_backdrop_refresh_background(self);
+}
+
+void ui_blur_backdrop_set_enabled(GtkWidget *backdrop, gboolean enabled) {
+    if (!backdrop || !TUNES_IS_BLUR_BACKDROP(backdrop)) return;
+    TunesBlurBackdrop *self = TUNES_BLUR_BACKDROP(backdrop);
+    enabled = enabled != FALSE;
+    if (self->enabled == enabled) return;
+    self->enabled = enabled;
+    blur_backdrop_refresh_background(self);
+}
+
+void ui_window_blur_apply(GtkWidget *window, gboolean enabled) {
+    if (!window) return;
+    if (enabled)
+        gtk_widget_add_css_class(window, "tunes-window-blur");
+    else
+        gtk_widget_remove_css_class(window, "tunes-window-blur");
+}
+
 /* ================= единый CSS-провайдер приложения =================
  * Раньше каждый модуль заводил свой GtkCssProvider (10+ штук) и вешал его на
  * дисплей. GTK при каждом пересчёте стиля узла перебирает ВСЕ провайдеры
@@ -194,7 +369,38 @@ void ui_theme_init(void) {
         /* Закрашенное сердечко (трек/альбом/исполнитель в «Любимых») — красное. */
         ".tunes-favorite, .tunes-favorite image { color: @tunes_favorite; }"
         /* Цвет «эквалайзера» — акцент системы (столбики рисуются в его цвет). */
-        ".tunes-equalizer { color: @accent_color; }");
+        ".tunes-equalizer { color: @accent_color; }"
+        /* «Акриловый» вид: пока у окна стоит класс tunes-window-blur (см.
+         * ui_window_blur_apply), поверхности просвечивают размытую обложку-фон.
+         * Переменные libadwaita заданы на :root окна и наследуются всеми
+         * потомками (диалоги и поповеры — тоже в дереве окна).
+         *
+         * `--view-bg-color` делаем ПОЛНОСТЬЮ прозрачным, а не полупрозрачным:
+         * фон контента в libadwaita складывается из нескольких `view`-слоёв
+         * (AdwToolbarView с классом .view + вложенный GtkGridView/GtkListView,
+         * который тоже получает .view). При полупрозрачном цвете эти слои
+         * складывались бы, и область контента темнела бы сильнее, чем плоская
+         * (прозрачная) шапка того же раздела — отсюда был видимый стык фона
+         * шапки и контента. Прозрачный цвет убирает двойное наложение: и шапка,
+         * и контент показывают одну и ту же размытую подложку со затемнением.
+         * Сам `--window-bg-color` не трогаем: он красит фон окна под размытым
+         * слоем (скруглённые углы), а для sheet'ов диалогов есть отдельное
+         * правило ниже. */
+        "window.tunes-window-blur {"
+        "  --view-bg-color: transparent;"
+        "  --headerbar-bg-color: color-mix(in srgb, @headerbar_bg_color 45%, transparent);"
+        "  --headerbar-backdrop-color: color-mix(in srgb, @headerbar_backdrop_color 45%, transparent);"
+        "  --sidebar-bg-color: color-mix(in srgb, @sidebar_bg_color 55%, transparent);"
+        "  --sidebar-backdrop-color: color-mix(in srgb, @sidebar_backdrop_color 55%, transparent);"
+        "  --secondary-sidebar-bg-color: color-mix(in srgb, @secondary_sidebar_bg_color 55%, transparent);"
+        "  --secondary-sidebar-backdrop-color: color-mix(in srgb, @secondary_sidebar_backdrop_color 55%, transparent);"
+        "  --card-bg-color: color-mix(in srgb, @card_bg_color 60%, transparent);"
+        "  --popover-bg-color: color-mix(in srgb, @popover_bg_color 78%, transparent);"
+        "  --popover-shade-color: color-mix(in srgb, @popover_shade_color 60%, transparent);"
+        "}"
+        "window.tunes-window-blur dialog sheet {"
+        "  background-color: color-mix(in srgb, @window_bg_color 72%, transparent);"
+        "}");
 }
 
 /* ================= индикатор воспроизведения («эквалайзер») =================

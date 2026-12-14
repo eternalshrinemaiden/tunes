@@ -21,6 +21,10 @@ static GMutex g_folders_mutex;
 /* Порог зачёта прослушивания в процентах от длительности трека. */
 static guint g_play_count_percent = SETTINGS_PLAY_COUNT_PERCENT_DEFAULT;
 
+/* Размытый фон на основе обложки: у окна и у плеера независимо. */
+static gboolean g_window_blur = TRUE;
+static gboolean g_player_blur = TRUE;
+
 static const char *ARTISTS_SEPARATORS[] = {
     ",", ";", "feat", "ft", "featuring", "vs", "versus", NULL
 };
@@ -225,6 +229,11 @@ void settings_load(void) {
             g_play_count_percent = (guint)CLAMP(value, 1, 100);
         }
 
+        if (g_key_file_has_key(kf, "appearance", "window_blur", NULL))
+            g_window_blur = g_key_file_get_boolean(kf, "appearance", "window_blur", NULL);
+        if (g_key_file_has_key(kf, "appearance", "player_blur", NULL))
+            g_player_blur = g_key_file_get_boolean(kf, "appearance", "player_blur", NULL);
+
         load_folders(kf);
     }
     g_key_file_free(kf);
@@ -267,6 +276,8 @@ void settings_save(void) {
     save_separators(kf, "genres_separators", &g_settings.genres);
     g_key_file_set_string(kf, "tag_editor", "app", g_tag_editor ? g_tag_editor : "");
     g_key_file_set_integer(kf, "playback", "count_percent", (gint)g_play_count_percent);
+    g_key_file_set_boolean(kf, "appearance", "window_blur", g_window_blur);
+    g_key_file_set_boolean(kf, "appearance", "player_blur", g_player_blur);
     save_folders(kf);
 
     char *path = settings_filepath();
@@ -380,5 +391,29 @@ void settings_set_play_count_percent(guint percent) {
     guint clamped = CLAMP(percent, 1, 100);
     if (clamped == g_play_count_percent) return;
     g_play_count_percent = clamped;
+    settings_save();
+}
+
+gboolean settings_window_blur(void) {
+    if (!g_initialized) settings_load();
+    return g_window_blur;
+}
+
+void settings_set_window_blur(gboolean enabled) {
+    if (!g_initialized) settings_load();
+    if (g_window_blur == (enabled != FALSE)) return;
+    g_window_blur = enabled != FALSE;
+    settings_save();
+}
+
+gboolean settings_player_blur(void) {
+    if (!g_initialized) settings_load();
+    return g_player_blur;
+}
+
+void settings_set_player_blur(gboolean enabled) {
+    if (!g_initialized) settings_load();
+    if (g_player_blur == (enabled != FALSE)) return;
+    g_player_blur = enabled != FALSE;
     settings_save();
 }
