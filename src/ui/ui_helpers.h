@@ -112,12 +112,19 @@ void ui_detach_cover(GtkWidget *widget);
  * Возвращает NULL, если обложки нет или её не удалось прочитать. */
 GdkTexture *ui_create_cover_texture(const char *cover_path, int size);
 
-/* Рисует обложку-фон «cover»-масштабом на площади width×height (заполняет её,
- * обрезая края), опционально размывая средствами снимка (blur > 0), и кладёт
- * поверх затемнение (тёмная тема) или подсветку (светлая). Общий приём для фона
- * окна и фона плеера. */
+/* Готовит текстуру-фон для размытого фона окна и бара: декодирует обложку в
+ * decode_size и размывает коробочным фильтром радиусом blur_radius (в пикселях
+ * ТЕКСТУРЫ; при растяжении до экрана масштабируется). Размытие считается здесь
+ * ОДИН РАЗ (за смену трека), поэтому отрисовка в кадре не размывает заново и не
+ * тормозит при прокрутке. Возвращает NULL, если обложку не прочитать. */
+GdkTexture *ui_create_blurred_cover_texture(const char *cover_path, int decode_size,
+                                            int blur_radius);
+
+/* Рисует готовую обложку-фон «cover»-масштабом на площади width×height (заполняет
+ * её, обрезая края), поверх кладёт затемнение (тёмная тема) или подсветку
+ * (светлая). Общий приём для фона окна и фона плеера. */
 void ui_snapshot_cover_backdrop(GtkSnapshot *snapshot, GdkTexture *texture,
-                                int width, int height, double blur,
+                                int width, int height,
                                 double dark_scrim, double light_scrim);
 
 /* ================= размытый фон окна =================

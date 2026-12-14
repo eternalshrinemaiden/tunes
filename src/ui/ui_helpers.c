@@ -148,22 +148,23 @@ GtkWidget *ui_create_fixed_size_bin(GtkWidget *child, int size) {
  * фоном и медиатеки, а «акриловые» (полупрозрачные) поверхности диалогов и меню
  * просвечивают её сквозь себя.
  *
- * Коэффициенты фона окна заданы здесь и НЕ зависят от коэффициентов бара плеера
- * (те — BACKGROUND_* в bar_player.c): оба используют общий помощник
- * ui_snapshot_cover_backdrop() со своим радиусом размытия. */
-#define WINDOW_BACKGROUND_SIZE 96           /* размер декодирования обложки, px */
-#define WINDOW_BACKGROUND_BLUR 100.0         /* коэффициент (радиус) размытия фона окна */
+ * Размытие считается ОДИН РАЗ за смену трека (коробочный фильтр по мелкой копии
+ * обложки, см. create_window_backdrop_texture) и растягивается на всё окно. В
+ * кадре размывать нельзя: фон окна — предок всего контента, и его снимок
+ * перестраивается при каждой прокрутке/перерисовке, из-за чего per-frame
+ * gtk_snapshot_push_blur по всей площади и вызывал лаги. Коэффициенты фона окна
+ * заданы здесь и НЕ зависят от бара плеера (BACKGROUND_* в bar_player.c). */
+#define WINDOW_BACKGROUND_SIZE 64           /* размер декодирования обложки, px */
+#define WINDOW_BACKGROUND_BLUR 8            /* радиус размытия фона окна (в px текстуры) */
 #define WINDOW_BACKGROUND_SCRIM 0.60        /* затемнение в тёмной теме */
 #define WINDOW_BACKGROUND_SCRIM_LIGHT 0.80  /* подсветка в светлой теме */
 
 /* Общий приём отрисовки обложки-фона для фона окна и бара плеера. Растягивает
- * текстуру «cover»-масштабом (заполняет площадь, обрезая края) и размывает её
- * на blur пиксель средствами снимка. Радиус задаёт вызывающий, поэтому фон окна
- * (WINDOW_BACKGROUND_BLUR) и бар плеера (BACKGROUND_BLUR) настраиваются отдельно;
- * blur == 0 рисует текстуру как есть. Поверх кладёт затемнение (тёмная тема) либо
- * подсветку (светлая). */
+ * готовую (заранее размытую) текстуру «cover»-масштабом — заполняет площадь,
+ * обрезая края, — и кладёт поверх затемнение (тёмная тема) либо подсветку
+ * (светлая). Размытие выполняется заранее (ui_create_blurred_cover_texture). */
 void ui_snapshot_cover_backdrop(GtkSnapshot *snapshot, GdkTexture *texture,
-                                int width, int height, double blur,
+                                int width, int height,
                                 double dark_scrim, double light_scrim) {
     if (!texture || width <= 0 || height <= 0) return;
 
@@ -181,13 +182,7 @@ void ui_snapshot_cover_backdrop(GtkSnapshot *snapshot, GdkTexture *texture,
         bounds = GRAPHENE_RECT_INIT(0, (height - bh) / 2.0, width, bh);
     }
 
-    if (blur > 0.0) {
-        gtk_snapshot_push_blur(snapshot, blur);
-        gtk_snapshot_append_texture(snapshot, texture, &bounds);
-        gtk_snapshot_pop(snapshot);
-    } else {
-        gtk_snapshot_append_texture(snapshot, texture, &bounds);
-    }
+    gtk_snapshot_append_texture(snapshot, texture, &bounds);
 
     gboolean dark = adw_style_manager_get_dark(adw_style_manager_get_default());
     graphene_rect_t full = GRAPHENE_RECT_INIT(0, 0, width, height);
@@ -235,7 +230,8 @@ static void tunes_blur_backdrop_allocate(GtkWidget *widget, int width, int heigh
 static void blur_backdrop_refresh_background(TunesBlurBackdrop *self) {
     g_clear_object(&self->background);
     if (self->enabled && self->cover_path && *self->cover_path) {
-        self->background = ui_create_cover_texture(self->cover_path, WINDOW_BACKGROUND_SIZE);
+        self->background = ui_create_blurred_cover_texture(
+            self->cover_path, WINDOW_BACKGROUND_SIZE, WINDOW_BACKGROUND_BLUR);
     }
     gtk_widget_queue_draw(GTK_WIDGET(self));
 }
@@ -247,7 +243,7 @@ static void tunes_blur_backdrop_snapshot(GtkWidget *widget, GtkSnapshot *snapsho
         ui_snapshot_cover_backdrop(snapshot, self->background,
                                    gtk_widget_get_width(widget),
                                    gtk_widget_get_height(widget),
-                                   WINDOW_BACKGROUND_BLUR, WINDOW_BACKGROUND_SCRIM,
+                                   WINDOW_BACKGROUND_SCRIM,
                                    WINDOW_BACKGROUND_SCRIM_LIGHT);
     }
 
@@ -1388,6 +1384,95 @@ GdkTexture *ui_create_cover_texture(const char *cover_path, int size) {
     if (err) g_error_free(err);
     if (!pix) return NULL;
 
+    GdkTexture *texture = pixbuf_to_texture(pix);
+    g_object_unref(pix);
+    return texture;
+}
+
+/* Размывает RGB(A)-пиксели pixbuf коробочным фильтром: два разделимых прохода
+ * (по X и по Y) с расширением краёв. radius — в пикселях. Работает на месте.
+ * Применяется один раз к мелкой копии обложки, поэтому цена (O(w·h·radius))
+ * незаметна, а сам фон в кадре больше не пересчитывается. */
+static void box_blur_pixbuf(GdkPixbuf *pix, int radius) {
+    if (radius < 1) return;
+    int w = gdk_pixbuf_get_width(pix);
+    int h = gdk_pixbuf_get_height(pix);
+    if (w < 2 || h < 2) return;
+
+    int nch = gdk_pixbuf_get_n_channels(pix);
+    if (nch < 3) return; /* полутоновые/индексированные не трогаем */
+    int stride = gdk_pixbuf_get_rowstride(pix);
+    guchar *data = gdk_pixbuf_get_pixels(pix);
+
+    gsize count = (gsize)w * h;
+    double *r = g_new(double, count);
+    double *g = g_new(double, count);
+    double *b = g_new(double, count);
+    double *tr = g_new(double, count);
+    double *tg = g_new(double, count);
+    double *tb = g_new(double, count);
+
+    for (int y = 0; y < h; y++) {
+        const guchar *row = data + (gsize)y * stride;
+        for (int x = 0; x < w; x++) {
+            const guchar *px = row + (gsize)x * nch;
+            gsize i = (gsize)y * w + x;
+            r[i] = px[0]; g[i] = px[1]; b[i] = px[2];
+        }
+    }
+
+    double inv = 1.0 / (2 * radius + 1);
+    for (int y = 0; y < h; y++) {
+        gsize base = (gsize)y * w;
+        for (int x = 0; x < w; x++) {
+            double sr = 0, sg = 0, sb = 0;
+            for (int k = -radius; k <= radius; k++) {
+                int xx = CLAMP(x + k, 0, w - 1);
+                gsize i = base + xx;
+                sr += r[i]; sg += g[i]; sb += b[i];
+            }
+            gsize o = base + x;
+            tr[o] = sr * inv; tg[o] = sg * inv; tb[o] = sb * inv;
+        }
+    }
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            double sr = 0, sg = 0, sb = 0;
+            for (int k = -radius; k <= radius; k++) {
+                int yy = CLAMP(y + k, 0, h - 1);
+                gsize i = (gsize)yy * w + x;
+                sr += tr[i]; sg += tg[i]; sb += tb[i];
+            }
+            guchar *px = data + (gsize)y * stride + (gsize)x * nch;
+            px[0] = (guchar)CLAMP((int)(sr * inv + 0.5), 0, 255);
+            px[1] = (guchar)CLAMP((int)(sg * inv + 0.5), 0, 255);
+            px[2] = (guchar)CLAMP((int)(sb * inv + 0.5), 0, 255);
+        }
+    }
+
+    g_free(r); g_free(g); g_free(b);
+    g_free(tr); g_free(tg); g_free(tb);
+}
+
+/* Готовит текстуру-фон: мелкая копия обложки, размытая коробочным фильтром.
+ * Считается один раз за смену трека; в кадре фон лишь растягивается на видимую
+ * область (см. ui_snapshot_cover_backdrop), поэтому прокрутка/перерисовка не
+ * размывает всё заново и не тормозит. Растяжение мелкой текстуры линейной
+ * интерполяцией дополнительно сглаживает результат, так что даже умеренный
+ * радиус даёт сильное размытие на экране. */
+GdkTexture *ui_create_blurred_cover_texture(const char *cover_path, int decode_size,
+                                            int blur_radius) {
+    if (!cover_path || !*cover_path || !g_file_test(cover_path, G_FILE_TEST_EXISTS))
+        return NULL;
+    if (decode_size < 1) decode_size = 1;
+
+    GError *err = NULL;
+    GdkPixbuf *pix = gdk_pixbuf_new_from_file_at_scale(
+        cover_path, decode_size, decode_size, TRUE, &err);
+    if (err) g_error_free(err);
+    if (!pix) return NULL;
+
+    box_blur_pixbuf(pix, blur_radius);
     GdkTexture *texture = pixbuf_to_texture(pix);
     g_object_unref(pix);
     return texture;

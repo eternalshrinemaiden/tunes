@@ -10,9 +10,12 @@
 #define FULL_COVER_SIZE 256      /* обложка полноэкранного плеера (декод ×2) */
 
 /* Размытый фон бара на основе обложки трека. Коэффициенты — свои у плеера,
- * независимо от фона окна (WINDOW_BACKGROUND_* в ui_helpers.c). */
+ * независимо от фона окна (WINDOW_BACKGROUND_* в ui_helpers.c).
+ * Фон бара заранее размывается коробочным фильтром (ui_create_blurred_cover_texture)
+ * один раз за смену трека, а не в кадре: полноэкранная шторка плеера большая, и
+ * живое per-frame размытие по всей её площади тормозило. */
 #define BACKGROUND_SIZE 96
-#define BACKGROUND_BLUR 84.0         /* радиус размытия фона бара/шторки */
+#define BACKGROUND_BLUR 6            /* радиус размытия фона плеера (в px текстуры) */
 #define BACKGROUND_SCRIM 0.60        /* затемнение/подсветка в тёмной теме */
 #define BACKGROUND_SCRIM_LIGHT 0.80  /* белая подсветка в светлой теме */
 
@@ -291,8 +294,7 @@ static void tunes_bar_player_root_snapshot(GtkWidget *widget, GtkSnapshot *snaps
         ui_snapshot_cover_backdrop(snapshot, self->background,
                                    gtk_widget_get_width(widget),
                                    gtk_widget_get_height(widget),
-                                   BACKGROUND_BLUR, BACKGROUND_SCRIM,
-                                   BACKGROUND_SCRIM_LIGHT);
+                                   BACKGROUND_SCRIM, BACKGROUND_SCRIM_LIGHT);
     }
 
     GTK_WIDGET_CLASS(tunes_bar_player_root_parent_class)->snapshot(widget, snapshot);
@@ -850,7 +852,7 @@ static void set_cover(BarPlayer *pb, const char *path) {
     TunesBarPlayerRoot *root = TUNES_BAR_PLAYER_ROOT(pb->widget);
     g_clear_object(&root->background);
     if (pb->blur_enabled && path && *path) {
-        root->background = ui_create_cover_texture(path, BACKGROUND_SIZE);
+        root->background = ui_create_blurred_cover_texture(path, BACKGROUND_SIZE, BACKGROUND_BLUR);
     }
     gtk_widget_queue_draw(pb->widget);
 }
@@ -934,7 +936,8 @@ void bar_player_set_blur_enabled(BarPlayer *pb, gboolean enabled) {
     TunesBarPlayerRoot *root = TUNES_BAR_PLAYER_ROOT(pb->widget);
     g_clear_object(&root->background);
     if (enabled && pb->cover_path && *pb->cover_path) {
-        root->background = ui_create_cover_texture(pb->cover_path, BACKGROUND_SIZE);
+        root->background = ui_create_blurred_cover_texture(
+            pb->cover_path, BACKGROUND_SIZE, BACKGROUND_BLUR);
     }
     gtk_widget_queue_draw(pb->widget);
 }
