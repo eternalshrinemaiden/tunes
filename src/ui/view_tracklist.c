@@ -1077,6 +1077,10 @@ ViewTracklist *view_tracklist_new(Player *player, const ViewTracklistConfig *con
      * обычная прокрутка без ограничения ширины и отступов. */
     GtkWidget *scrolled = gtk_scrolled_window_new();
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled), GTK_WIDGET(tl->view));
+    /* Резерв под нижним плеер-баром — только когда список сам является страницей
+     * (треки, плейлист, панель очереди). Вложенные списки (популярные треки на
+     * странице исполнителя) и список в развёрнутом плеере баром не перекрываются. */
+    if (tl->cfg.bottom_inset) ui_add_bottom_inset(GTK_WIDGET(tl->view));
 
     tl->widget = scrolled;
     g_object_set_data_full(G_OBJECT(tl->widget), "track-list", tl, view_tracklist_destroy);

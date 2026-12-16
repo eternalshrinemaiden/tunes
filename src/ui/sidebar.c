@@ -151,6 +151,8 @@ Sidebar *sidebar_new(const SidebarCallbacks *callbacks, gpointer user_data) {
 
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll),
                                   GTK_WIDGET(sidebar->list));
+    /* Резерв под нижним плеер-баром: список разделов — страничный скролл. */
+    ui_add_bottom_inset(GTK_WIDGET(sidebar->list));
     gtk_widget_set_vexpand(scroll, TRUE);
     adw_toolbar_view_set_content(tv, scroll);
 

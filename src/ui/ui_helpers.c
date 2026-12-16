@@ -349,6 +349,52 @@ void ui_css_add(const char *css) {
         s_app_css_flush_id = g_idle_add_full(G_PRIORITY_HIGH_IDLE, app_css_flush, NULL, NULL);
 }
 
+/* ================= отступ под нижним плеер-баром =================
+ * AdwBottomSheet рисует нижний бар ПОВЕРХ содержимого и не резервирует под него
+ * место, из-за чего низ прокручиваемых списков уходит под бар. Сжимать контент
+ * (например, margin'ом у всего содержимого) нельзя: при закрытии шторки бар на
+ * пружинной анимации с перебегом опускается ниже точки покоя и на мгновение
+ * оголяет освободившуюся полосу (пустой фон AdwBin).
+ *
+ * Поэтому место резервируем ВНУТРИ прокрутки: нижний отступ навешивается на
+ * содержимое «страничных» скроллов (класс .tunes-bottom-inset), а величина
+ * берётся из AdwBottomSheet:bottom-bar-height (меняется при смене раскладки
+ * бара). Именно padding, а не margin: GtkScrolledWindow игнорирует margin
+ * ребёнка для scrollable-детей (GtkColumnView/GtkGridView), а padding входит в
+ * измеряемый размер виджета и потому удлиняет прокручиваемый экстент. */
+void ui_add_bottom_inset(GtkWidget *content) {
+    if (content) gtk_widget_add_css_class(content, "tunes-bottom-inset");
+}
+
+/* Отдельный провайдер для изменяемого правила: единый провайдер приложения
+ * (см. ui_css_add) копит текст и перепарсивает его целиком, а это правило
+ * переписывается при каждой смене высоты бара. Провайдер каждый раз создаётся
+ * заново и старый снимается: перезагрузка того же объекта через
+ * gtk_css_provider_load_from_string не инвалидирует уже посчитанный стиль
+ * (измерение остаётся прежним), а добавление нового провайдера — инвалидирует. */
+static GtkCssProvider *s_inset_css;
+static int s_inset_px = -1;
+
+void ui_set_bottom_inset(int px) {
+    px = MAX(px, 0);
+    if (s_inset_css && s_inset_px == px) return;
+
+    char *css = g_strdup_printf(".tunes-bottom-inset { padding-bottom: %dpx; }", px);
+    GtkCssProvider *old = s_inset_css;
+    s_inset_css = gtk_css_provider_new();
+    gtk_css_provider_load_from_string(s_inset_css, css);
+    gtk_style_context_add_provider_for_display(gdk_display_get_default(),
+                                               GTK_STYLE_PROVIDER(s_inset_css),
+                                               GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    if (old) {
+        gtk_style_context_remove_provider_for_display(gdk_display_get_default(),
+                                                      GTK_STYLE_PROVIDER(old));
+        g_object_unref(old);
+    }
+    g_free(css);
+    s_inset_px = px;
+}
+
 /* ================= общие дизайн-токены =================
  * Единый набор именованных цветов и утилитарных классов, чтобы одинаковые
  * значения (красное «любимое», фон просмотра обложки, hover карточек, рамка

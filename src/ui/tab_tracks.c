@@ -62,6 +62,7 @@ TabTracks *tab_tracks_new(Player *player, AdwOverlaySplitView *split_view,
     ViewTracklistConfig cfg = {
         .context = MENU_TRACK_CONTEXT_TRACKS,
         .controls = tv->controls,
+        .bottom_inset = TRUE, /* список — страница: резерв под плеер-баром */
         .on_activate = on_track_activated,
         .user_data = tv,
     };

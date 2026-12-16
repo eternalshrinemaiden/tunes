@@ -442,6 +442,8 @@ static void push_features_page(AdwNavigationView *nav, GPtrArray *all_tracks,
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll),
                                    GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), wrap);
+    /* Резерв под нижним плеер-баром: страница «с участием» — страничный скролл. */
+    ui_add_bottom_inset(wrap);
 
     AdwToolbarView *tv = ADW_TOOLBAR_VIEW(adw_toolbar_view_new());
     AdwHeaderBar *hb = ADW_HEADER_BAR(adw_header_bar_new());
@@ -703,6 +705,8 @@ AdwNavigationPage *view_artist_details_create(AdwNavigationView *nav,
 
     adw_clamp_set_child(ADW_CLAMP(clamp), vbox);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(outer_scroll), clamp);
+    /* Резерв под нижним плеер-баром: страница исполнителя — страничный скролл. */
+    ui_add_bottom_inset(clamp);
 
     AdwToolbarView *tv = ADW_TOOLBAR_VIEW(adw_toolbar_view_new());
     AdwHeaderBar *hb = ADW_HEADER_BAR(adw_header_bar_new());

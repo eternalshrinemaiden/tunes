@@ -73,6 +73,9 @@ ViewQueue *view_queue_new(Player *player, gboolean embedded) {
         .context = MENU_TRACK_CONTEXT_QUEUE,
         .compact = TRUE, /* в очереди — упрощённый список без столбцов */
         .reorderable = TRUE,
+        /* Панель очереди (не встроенная в плеер) сама является страницей и
+         * перекрывается нижним баром; встроенная в шторку — нет. */
+        .bottom_inset = !embedded,
         .on_activate = on_activate,
         .on_reorder = on_reorder,
         .user_data = qv,

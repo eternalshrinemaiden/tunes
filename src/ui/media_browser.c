@@ -504,11 +504,14 @@ MediaBrowser *media_browser_new(GListStore *store,
 
     GtkWidget *grid_scroll = gtk_scrolled_window_new();
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(grid_scroll), GTK_WIDGET(mb->grid_view));
+    /* Резерв под нижним плеер-баром: список — страничный скролл. */
+    ui_add_bottom_inset(GTK_WIDGET(mb->grid_view));
 
     apply_sort(mb);
 
     GtkWidget *col_scroll = gtk_scrolled_window_new();
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(col_scroll), GTK_WIDGET(mb->col_view));
+    ui_add_bottom_inset(GTK_WIDGET(mb->col_view));
     /* Стек режимов */
     mb->stack = GTK_STACK(gtk_stack_new());
     gtk_stack_set_transition_type(mb->stack, GTK_STACK_TRANSITION_TYPE_CROSSFADE);

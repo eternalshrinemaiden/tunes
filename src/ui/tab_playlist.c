@@ -411,6 +411,7 @@ TabPlaylist *tab_playlist_new(Player *player, AdwOverlaySplitView *split_view,
     ViewTracklistConfig tl_cfg = {
         .context = MENU_TRACK_CONTEXT_TRACKS,
         .controls = pv->controls,
+        .bottom_inset = TRUE, /* список — страница: резерв под плеер-баром */
         .on_activate = on_track_activated,
         .user_data = pv,
     };

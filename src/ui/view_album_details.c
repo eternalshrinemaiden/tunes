@@ -1293,6 +1293,8 @@ AdwNavigationPage *view_album_details_create(Player *player,
 
     adw_clamp_set_child(ADW_CLAMP(clamp), vbox);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(outer_scroll), clamp);
+    /* Резерв под нижним плеер-баром: страница альбома — страничный скролл. */
+    ui_add_bottom_inset(clamp);
 
     AdwToolbarView *tv = ADW_TOOLBAR_VIEW(adw_toolbar_view_new());
     AdwHeaderBar *hb = ADW_HEADER_BAR(adw_header_bar_new());

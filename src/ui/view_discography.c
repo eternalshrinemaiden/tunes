@@ -1065,6 +1065,8 @@ ViewDiscography *view_discography_new(Player *player, ViewDiscographySortMode so
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(dv->scrolled),
                                    GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(dv->scrolled), GTK_WIDGET(dv->view));
+    /* Резерв под нижним плеер-баром: дискография — страничный скролл. */
+    ui_add_bottom_inset(GTK_WIDGET(dv->view));
     gtk_widget_set_vexpand(dv->scrolled, TRUE);
 
     GtkWidget *inner = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);

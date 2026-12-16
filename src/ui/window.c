@@ -688,6 +688,15 @@ static void on_bottom_sheet_open_changed(GObject *object, GParamSpec *pspec,
     }
 }
 
+/* Высота бара меняется при смене раскладки (широкий/компактный) и при ресайзе:
+ * держим в соответствии нижний отступ прокруток (см. ui_add_bottom_inset). */
+static void on_bottom_bar_height_changed(GObject *object, GParamSpec *pspec,
+                                         gpointer user_data) {
+    (void)pspec;
+    (void)user_data;
+    ui_set_bottom_inset(adw_bottom_sheet_get_bottom_bar_height(ADW_BOTTOM_SHEET(object)));
+}
+
 /* Собирает текущее состояние сессии в s (для сохранения при выходе). */
 static void collect_state(WindowState *ws, AppState *s) {
     GtkWindow *win = GTK_WINDOW(ws->window);
@@ -909,9 +918,9 @@ adw_bottom_sheet_set_content(ws->bottom_sheet,
 
 /* Нижний бар рисуется поверх контента — сдвигаем контент вверх на его высоту,
  * чтобы бар не перекрывал вид. */
-g_object_bind_property(ws->bottom_sheet, "bottom-bar-height",
+/*g_object_bind_property(ws->bottom_sheet, "bottom-bar-height",
                        ws->queue_split_view, "margin-bottom",
-                       G_BINDING_SYNC_CREATE);
+                       G_BINDING_SYNC_CREATE);*/
 
 ws->bar_player = bar_player_new(player, BAR_PLAYER_VARIANT_BAR);
 adw_bottom_sheet_set_bottom_bar(ws->bottom_sheet, bar_player_get_widget(ws->bar_player));
@@ -929,6 +938,12 @@ adw_bottom_sheet_set_sheet(ws->bottom_sheet, bar_player_get_widget(ws->full_play
 /* Сворачивание шторки закрывает встроенную панель очереди развёрнутого плеера. */
 g_signal_connect(ws->bottom_sheet, "notify::open",
                  G_CALLBACK(on_bottom_sheet_open_changed), ws);
+
+/* Нижний отступ «страничных» прокруток держим равным высоте бара, чтобы списки
+ * доезжали до конца и последняя строка не уходила под бар. */
+g_signal_connect(ws->bottom_sheet, "notify::bottom-bar-height",
+                 G_CALLBACK(on_bottom_bar_height_changed), ws);
+ui_set_bottom_inset(adw_bottom_sheet_get_bottom_bar_height(ws->bottom_sheet));
 
 /* Шторку можно развернуть тапом по нижнему бару и на десктопе тоже. */
 adw_bottom_sheet_set_can_open(ws->bottom_sheet, TRUE);

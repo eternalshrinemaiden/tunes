@@ -1143,6 +1143,8 @@ static void push_entity_grid(TabSearch *sv, gboolean artists) {
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll),
                                    GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), grid);
+    /* Резерв под нижним плеер-баром: сетка «показать все» — страничный скролл. */
+    ui_add_bottom_inset(grid);
 
     AdwToolbarView *tv = ADW_TOOLBAR_VIEW(adw_toolbar_view_new());
     GtkWidget *hb = ui_create_content_header(sv->split_view);
@@ -1566,6 +1568,8 @@ TabSearch *tab_search_new(Player *player, AdwOverlaySplitView *split_view) {
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll),
                                    GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), GTK_WIDGET(sv->list_view));
+    /* Резерв под нижним плеер-баром: результаты поиска — страничный скролл. */
+    ui_add_bottom_inset(GTK_WIDGET(sv->list_view));
     sv->scroll = GTK_SCROLLED_WINDOW(scroll);
     sv->vadj = gtk_scrolled_window_get_vadjustment(sv->scroll);
     g_signal_connect(sv->vadj, "value-changed", G_CALLBACK(on_scroll_value_changed), sv);

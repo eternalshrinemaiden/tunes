@@ -567,6 +567,8 @@ static void tab_genres_push_all(TabGenres *gv, SectionKind kind) {
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll),
                                    GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), grid);
+    /* Резерв под нижним плеер-баром: сетка «все исполнители/альбомы» — страничный скролл. */
+    ui_add_bottom_inset(grid);
 
     AdwToolbarView *tv = ADW_TOOLBAR_VIEW(adw_toolbar_view_new());
     AdwHeaderBar *hb = ADW_HEADER_BAR(adw_header_bar_new());
@@ -1153,6 +1155,8 @@ TabGenres *tab_genres_new(Player *player, AdwOverlaySplitView *split_view) {
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scrolled),
                                    GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled), list_view);
+    /* Резерв под нижним плеер-баром: список жанров — страничный скролл. */
+    ui_add_bottom_inset(list_view);
 
     GtkWidget *hb = ui_create_content_header(split_view);
     gv->title_widget = ui_content_header_title(hb, _("Жанры"));
