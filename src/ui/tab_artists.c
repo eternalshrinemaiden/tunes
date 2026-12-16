@@ -74,7 +74,7 @@ void tab_artists_open_album(TabArtists *arv, const char *album, const char *albu
     GtkListBox *sublist = NULL;
     AdwNavigationPage *page = view_album_details_create(arv->player, arv->tracks,
                                                        album, album_artist, &sublist);
-    if (page) adw_navigation_view_push(arv->nav, page);
+    if (page) ui_navigation_push_limited(arv->nav, page);
 }
 
 /* Обёртка под ViewArtistDetailsOpenAlbumFn: альбом открывается в стеке этого раздела. */
@@ -101,7 +101,7 @@ void tab_artists_open_artist(TabArtists *arv, const char *artist) {
     AdwNavigationPage *page = view_artist_details_create(arv->nav, arv->player, bucket,
                                                         arv->tracks, artist,
                                                         on_open_album_for_artist, arv);
-    if (page) adw_navigation_view_push(arv->nav, page);
+    if (page) ui_navigation_push_limited(arv->nav, page);
 }
 
 static void on_controls_changed(MenuViewcontrols *vc, gpointer user_data) {

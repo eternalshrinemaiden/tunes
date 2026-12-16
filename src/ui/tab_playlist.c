@@ -504,7 +504,7 @@ static void push_album_page(TabPlaylist *pv, const char *album, const char *albu
     GtkListBox *sublist = NULL;
     AdwNavigationPage *page = view_album_details_create(pv->player, pv->library,
                                                        album, album_artist, &sublist);
-    if (page) adw_navigation_view_push(pv->nav, page);
+    if (page) ui_navigation_push_limited(pv->nav, page);
 }
 
 /* Обёртка под ViewArtistDetailsOpenAlbumFn: альбом со страницы исполнителя открывается в

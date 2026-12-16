@@ -23,7 +23,7 @@ static void push_album_page(TabReleases *rv, const char *album, const char *albu
     GtkListBox *sublist = NULL;
     AdwNavigationPage *page = view_album_details_create(rv->player, rv->tracks,
                                                        album, album_artist, &sublist);
-    if (page) adw_navigation_view_push(rv->nav, page);
+    if (page) ui_navigation_push_limited(rv->nav, page);
 }
 
 /* Обёртка под ViewDiscographyOpenAlbumFn: клик по строке-заголовку альбома в списке

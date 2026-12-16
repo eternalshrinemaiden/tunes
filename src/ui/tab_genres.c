@@ -578,7 +578,7 @@ static void tab_genres_push_all(TabGenres *gv, SectionKind kind) {
 
     const char *title = artists ? _("Все исполнители") : _("Все альбомы");
     AdwNavigationPage *page = adw_navigation_page_new(GTK_WIDGET(tv), title);
-    adw_navigation_view_push(gv->nav, page);
+    ui_navigation_push_limited(gv->nav, page);
 }
 
 static void on_showall_clicked(GtkButton *btn, gpointer user_data) {
@@ -1048,7 +1048,7 @@ static void push_album_page(TabGenres *gv, const char *album, const char *album_
     GtkListBox *sublist = NULL;
     AdwNavigationPage *page = view_album_details_create(gv->player, gv->tracks,
                                                        album, album_artist, &sublist);
-    if (page) adw_navigation_view_push(gv->nav, page);
+    if (page) ui_navigation_push_limited(gv->nav, page);
 }
 
 /* Обёртка под ViewArtistDetailsOpenAlbumFn: альбом со страницы исполнителя открывается в

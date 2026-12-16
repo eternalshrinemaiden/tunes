@@ -148,7 +148,7 @@ static void push_album_page(TabTracks *tv, const char *album, const char *album_
     GtkListBox *sublist = NULL;
     AdwNavigationPage *page = view_album_details_create(tv->player, tv->tracks,
                                                        album, album_artist, &sublist);
-    if (page) adw_navigation_view_push(tv->nav, page);
+    if (page) ui_navigation_push_limited(tv->nav, page);
 }
 
 /* Обёртка под ViewArtistDetailsOpenAlbumFn: альбом со страницы исполнителя открывается в

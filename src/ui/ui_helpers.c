@@ -4,6 +4,9 @@
 #include <gdk/gdkkeysyms.h>
 #include <glib/gi18n.h>
 
+/* Сколько страниц (включая корневую) держим в стеке навигации раздела. */
+#define UI_NAVIGATION_MAX_PAGES 4
+
 /* ================= Контейнер, не задающий минимальную ширину =================
  * Обнуляет минимальную ширину ребёнка по горизонтали (натуральную сохраняет),
  * чтобы AdwBottomSheet не запрашивал больше ширины, чем есть в окне. Внутренние
@@ -139,6 +142,37 @@ GtkWidget *ui_create_fixed_size_bin(GtkWidget *child, int size) {
         gtk_widget_set_parent(child, GTK_WIDGET(bin));
     }
     return GTK_WIDGET(bin);
+}
+
+/* Стек навигации растёт при каждом переходе «альбом → исполнитель → альбом» и
+ * не освобождает старые страницы до возврата к корню. Вытесняем самые давние
+ * подстраницы через replace(): корень и несколько последних остаются, так что
+ * «Назад» не пропадает, но память под бесконечную историю не копится. */
+void ui_navigation_push_limited(AdwNavigationView *nav, AdwNavigationPage *page) {
+    if (!nav || !page) return;
+
+    GListModel *stack = adw_navigation_view_get_navigation_stack(nav);
+    guint n = g_list_model_get_n_items(stack);
+    if (n < UI_NAVIGATION_MAX_PAGES) {
+        adw_navigation_view_push(nav, page);
+        g_object_unref(stack);
+        return;
+    }
+
+    /* Корень + (UI_NAVIGATION_MAX_PAGES - 2) самых свежих подстраниц + новая. */
+    guint keep = UI_NAVIGATION_MAX_PAGES - 1;
+    AdwNavigationPage **pages = g_new0(AdwNavigationPage *, keep + 1);
+    pages[0] = g_list_model_get_item(stack, 0);
+    for (guint i = 1; i < keep; i++)
+        pages[i] = g_list_model_get_item(stack, n - keep + i);
+    pages[keep] = page;
+
+    /* replace() не анимирует переход, зато снимает вытесненные страницы
+     * синхронно — вместе с их виджетами и обложками. */
+    adw_navigation_view_replace(nav, pages, keep + 1);
+    for (guint i = 0; i < keep; i++) g_object_unref(pages[i]);
+    g_free(pages);
+    g_object_unref(stack);
 }
 
 /* ================= размытый фон окна =================

@@ -1153,7 +1153,7 @@ static void push_entity_grid(TabSearch *sv, gboolean artists) {
 
     const char *title = artists ? _("Все исполнители") : _("Все альбомы");
     AdwNavigationPage *page = adw_navigation_page_new(GTK_WIDGET(tv), title);
-    adw_navigation_view_push(sv->nav, page);
+    ui_navigation_push_limited(sv->nav, page);
 }
 
 static void on_showall_albums_clicked(GtkButton *btn, gpointer user_data) {
@@ -1414,7 +1414,7 @@ static void on_open_album_for_artist(const char *album, const char *album_artist
     GtkListBox *sublist = NULL;
     AdwNavigationPage *page = view_album_details_create(sv->player, sv->tracks,
                                                        album, album_artist, &sublist);
-    if (page) adw_navigation_view_push(sv->nav, page);
+    if (page) ui_navigation_push_limited(sv->nav, page);
 }
 
 void tab_search_open_album(TabSearch *sv, const char *album, const char *album_artist) {
@@ -1422,7 +1422,7 @@ void tab_search_open_album(TabSearch *sv, const char *album, const char *album_a
     GtkListBox *sublist = NULL;
     AdwNavigationPage *page = view_album_details_create(sv->player, sv->tracks,
                                                        album, album_artist, &sublist);
-    if (page) adw_navigation_view_push(sv->nav, page);
+    if (page) ui_navigation_push_limited(sv->nav, page);
 }
 
 void tab_search_open_artist(TabSearch *sv, const char *artist) {

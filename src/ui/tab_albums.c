@@ -69,19 +69,31 @@ struct _TabAlbums {
     GtkWidget *title_widget; /* титул шапки со счётчиком альбомов */
 };
 
-static void on_subpage_popped(AdwNavigationView *nav, AdwNavigationPage *page, gpointer user_data) {
-    (void)nav; (void)page;
-    ((TabAlbums *)user_data)->active_sublist = NULL;
+/* active_sublist указывает на список видимой/последней открытой страницы альбома.
+ * Храним слабую ссылку: при вытеснении страницы из истории (см.
+ * ui_navigation_push_limited) список уничтожается, и указатель сам станет NULL. */
+static void tab_albums_set_active_sublist(TabAlbums *av, GtkListBox *list) {
+    if (av->active_sublist == list) return;
+    if (av->active_sublist) {
+        g_object_remove_weak_pointer(G_OBJECT(av->active_sublist),
+                                     (gpointer *)&av->active_sublist);
+    }
+    av->active_sublist = list;
+    if (list) {
+        g_object_add_weak_pointer(G_OBJECT(list), (gpointer *)&av->active_sublist);
+    }
 }
 
 /* Страница альбома кладётся в стек этого раздела. Общий помощник для открытия
  * из карточки, меню трека и карточек страницы исполнителя. */
 static void push_album_page(TabAlbums *av, const char *album, const char *album_artist) {
+    GtkListBox *sublist = NULL;
     AdwNavigationPage *page = view_album_details_create(
-        av->player, av->tracks, album, album_artist, &av->active_sublist);
+        av->player, av->tracks, album, album_artist, &sublist);
 
     if (page) {
-        adw_navigation_view_push(av->nav, page);
+        tab_albums_set_active_sublist(av, sublist);
+        ui_navigation_push_limited(av->nav, page);
     }
 }
 
@@ -218,7 +230,6 @@ TabAlbums *tab_albums_new(Player *player, AdwOverlaySplitView *split_view, gbool
     av->nav = ADW_NAVIGATION_VIEW(adw_navigation_view_new());
     av->root = root;
     adw_navigation_view_add(av->nav, root);
-    g_signal_connect(av->nav, "popped", G_CALLBACK(on_subpage_popped), av);
 
     /* В разделе «Любимые» лайк с любой карточки должен перестроить список. */
     if (liked_only) favorites_add_listener(on_favorites_changed, av);
@@ -262,6 +273,7 @@ void tab_albums_open_artist(TabAlbums *av, const char *artist) {
 
 void tab_albums_free(TabAlbums *av) {
     if (!av) return;
+    tab_albums_set_active_sublist(av, NULL);
     favorites_remove_listener(on_favorites_changed, av);
     if (av->tracks) g_ptr_array_unref(av->tracks);
     media_browser_free(av->browser);

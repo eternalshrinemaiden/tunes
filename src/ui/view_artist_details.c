@@ -375,7 +375,7 @@ static void push_discography_page(Player *player, AdwNavigationView *nav,
      * трека обновляем колбэком, а не через "playing-listboxes". */
     ui_set_playing_refresh(GTK_WIDGET(page), on_discography_playing_refresh, dv);
     ui_pin_tracks_reference(GTK_WIDGET(page), all_tracks);
-    adw_navigation_view_push(nav, page);
+    ui_navigation_push_limited(nav, page);
 }
 
 /* ===== страница «все треки исполнителя» ===== */
@@ -414,7 +414,7 @@ static void push_all_tracks_page(Player *player, AdwNavigationView *nav,
     g_free(page_title);
 
     ui_pin_tracks_reference(GTK_WIDGET(page), all_tracks);
-    adw_navigation_view_push(nav, page);
+    ui_navigation_push_limited(nav, page);
 }
 
 /* ===== страница «все альбомы с участием» ===== */
@@ -456,7 +456,7 @@ static void push_features_page(AdwNavigationView *nav, GPtrArray *all_tracks,
     g_free(page_title);
 
     ui_pin_tracks_reference(GTK_WIDGET(page), all_tracks);
-    adw_navigation_view_push(nav, page);
+    ui_navigation_push_limited(nav, page);
 }
 
 /* ===== состояние страницы исполнителя для кнопок «Показать все» ===== */
@@ -513,7 +513,7 @@ void view_artist_details_open(AdwNavigationView *nav, Player *player,
     if (bucket->len > 0) {
         AdwNavigationPage *page = view_artist_details_create(nav, player, bucket, all_tracks,
                                                             artist, on_open_album, user_data);
-        if (page) adw_navigation_view_push(nav, page);
+        if (page) ui_navigation_push_limited(nav, page);
     }
     g_ptr_array_unref(bucket);
 }
