@@ -95,6 +95,7 @@ sources = files(
   'src/playlist.c',
   'src/favorites.c',
   'src/player.c',
+  'src/media_controls.c',
   'src/state.c',
   'src/settings.c',
   'src/android_permissions.c',
@@ -123,6 +124,15 @@ sources = files(
   'src/ui/sidebar.c',
   'src/ui/window.c',
 )
+
+# Системные медиа-контролы. На Linux/BSD (и других Unix с D-Bus) это MPRIS;
+# бэкенды Windows (SMTC) и Android (MediaSession) ещё не подключены к сборке —
+# лежат в platform_media_*.[ch] как задел и включаются отдельной правкой,
+# когда их можно будет проверить на реальной платформе: сейчас их файлы в
+# сборку не попадают, чтобы не ломать существующие сборки Windows и Android.
+if host_machine.system() != 'windows' and host_machine.system() != 'android'
+  sources += files('src/mpris.c')
+endif
 
 # Для Android-сборки через pixiewood исполняемый файл должен быть помечен как
 # android_exe_type: 'application' (требуется meson >= 1.9). На десктопе kwarg не

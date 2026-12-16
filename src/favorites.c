@@ -175,3 +175,19 @@ void favorites_remove_listener(FavoritesChangedFn cb, gpointer user_data) {
         }
     }
 }
+
+void favorites_free(void) {
+    if (g_album_likes) {
+        g_hash_table_destroy(g_album_likes);
+        g_album_likes = NULL;
+    }
+    if (g_artist_likes) {
+        g_hash_table_destroy(g_artist_likes);
+        g_artist_likes = NULL;
+    }
+    if (g_listeners) {
+        g_ptr_array_unref(g_listeners);
+        g_listeners = NULL;
+    }
+    g_loaded = FALSE;
+}

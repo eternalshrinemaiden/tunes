@@ -62,3 +62,6 @@ void       cache_schedule_flush(void);
 
 /* Немедленно и атомарно сохраняет кэш (например, при выходе). */
 void       cache_flush(void);
+
+/* Освобождает in-memory-хранилище треков (после cache_flush на выходе). */
+void       cache_clear(void);

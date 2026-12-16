@@ -2,10 +2,14 @@
 
 #include "android_permissions.h"
 #include "cache.h"
+#include "favorites.h"
+#include "media_controls.h"
 #include "player.h"
 #include "settings.h"
 #include "stats.h"
 #include "ui/window.h"
+#include "ui/ui_helpers.h"
+#include "ui/view_album_details.h"
 #include <adwaita.h>
 #include <glib/gi18n.h>
 #include <gst/gst.h>
@@ -180,12 +184,29 @@ int main(int argc, char **argv) {
     gtk_application_set_accels_for_action(GTK_APPLICATION(app), "win.shortcuts", shortcuts_accels);
     gtk_application_set_accels_for_action(GTK_APPLICATION(app), "app.quit", quit_accels);
 
+    /* Системные медиа-контролы (MPRIS/SMTC/MediaSession): регистрируем до
+     * запуска, чтобы медиа-клавиши и панель работали с самого старта. */
+    media_controls_init(ctx.player);
+
     g_signal_connect(app, "activate", G_CALLBACK(on_activate), &ctx);
 
     int status = g_application_run(G_APPLICATION(app), argc, argv);
 
+    /* К этому моменту окно уже закрыто (приложение однооконное и завершается
+     * вместе с ним), поэтому его дерево виджетов и ссылки на треки освобождены.
+     * Осталось отпустить глобальное состояние: кэши, статистику, пометки. */
+    /* Регистрацию в системе снимаем до освобождения Player: бэкенд ещё держит
+     * указатель на него. */
+    media_controls_shutdown();
     cache_flush();
+    view_album_details_cache_shutdown();
+    ui_caches_shutdown();
+    stats_free();
+    favorites_free();
     g_object_unref(app);
+    /* Кэш треков и плеер освобождаем после приложения: к этому моменту сняты
+     * все ссылки на треки и playbin. */
+    cache_clear();
     player_free(ctx.player);
 
     return status;

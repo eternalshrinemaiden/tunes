@@ -25,3 +25,6 @@ void     favorites_artist_set_liked(const char *artist, gboolean liked);
 typedef void (*FavoritesChangedFn)(gpointer user_data);
 void     favorites_add_listener(FavoritesChangedFn cb, gpointer user_data);
 void     favorites_remove_listener(FavoritesChangedFn cb, gpointer user_data);
+
+/* Освобождает статические пометки и список слушателей (при выходе). */
+void     favorites_free(void);

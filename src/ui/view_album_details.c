@@ -1049,6 +1049,17 @@ void view_album_details_cache_clear(void) {
     if (page_lru) g_queue_clear_full(page_lru, g_free);
 }
 
+void view_album_details_cache_shutdown(void) {
+    if (page_cache) {
+        g_hash_table_destroy(page_cache);
+        page_cache = NULL;
+    }
+    if (page_lru) {
+        g_queue_free(page_lru);
+        page_lru = NULL;
+    }
+}
+
 AdwNavigationPage *view_album_details_create(Player *player,
                                             GPtrArray *all_tracks,
                                             const char *album_name,

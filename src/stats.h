@@ -16,3 +16,5 @@ void  stats_save(void);
 void  stats_on_play(const char *uri);
 /* Число прослушиваний трека (0, если неизвестен). */
 guint stats_get_plays(const char *uri);
+/* Освобождает счётчики в памяти (после stats_save при выходе). */
+void  stats_free(void);

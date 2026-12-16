@@ -1,4 +1,5 @@
 #include "player.h"
+#include "media_controls.h"
 #include "settings.h"
 #include "stats.h"
 #include "track.h"
@@ -134,6 +135,10 @@ static void order_on_remove(Player *p, int k) {
 }
 
 static void notify_state_changed(Player *p) {
+    /* Системные медиа-контролы (MPRIS/SMTC/MediaSession) обновляем из того же
+     * места, что и интерфейс: единая точка всех изменений состояния плеера,
+     * поэтому ни один бэкенд не пропустит смену трека, паузу или громкость. */
+    media_controls_update();
     if (p->state_changed_cb) {
         p->state_changed_cb(p, p->state_changed_data);
     }
@@ -669,6 +674,10 @@ void player_seek(Player *p, gint64 position_ns) {
         GST_SEEK_FLAG_FLUSH | GST_SEEK_FLAG_KEY_UNIT,
         position_ns
     );
+    /* Сообщаем системе о новой позиции: MPRIS-панели обновляют индикатор по
+     * сигналу Seeked. Единая точка — и перемотка ползунком в плеере, и запрос
+     * панели (он тоже приходит сюда через media_controls_dispatch). */
+    media_controls_position_changed(position_ns);
 }
 
 double player_get_volume(Player *p) {

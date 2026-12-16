@@ -448,6 +448,24 @@ void cache_schedule_flush(void) {
     g_mutex_unlock(&g_lock);
 }
 
+/* Отпускает in-memory-хранилище треков. Вызывается при завершении приложения
+ * после cache_flush(): сами треки уже сохранены на диск, а в памяти это
+ * последняя крупная аллокация, которую heaptrack показывал как «утечку». */
+void cache_clear(void) {
+    g_mutex_lock(&g_lock);
+    if (g_flush_id != 0) {
+        g_source_remove(g_flush_id);
+        g_flush_id = 0;
+    }
+    g_dirty = FALSE;
+    if (g_tracks) {
+        g_hash_table_destroy(g_tracks);
+        g_tracks = NULL;
+    }
+    g_loaded = FALSE;
+    g_mutex_unlock(&g_lock);
+}
+
 void cache_flush(void) {
     char *data = NULL;
     g_mutex_lock(&g_lock);

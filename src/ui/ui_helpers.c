@@ -1683,6 +1683,61 @@ gint ui_compare_tracks_by_number(gconstpointer a, gconstpointer b) {
 static GHashTable *album_index;        /* "album\x1falbum_artist" -> GPtrArray<Track*> */
 static GPtrArray *album_index_source;  /* массив, под который построен индекс */
 
+void ui_caches_shutdown(void) {
+    /* Снимаем незавершённую отложенную загрузку CSS, чтобы idle не сработал уже
+     * после выхода из главного цикла. */
+    if (s_app_css_flush_id) {
+        g_source_remove(s_app_css_flush_id);
+        s_app_css_flush_id = 0;
+    }
+    /* Пустой пул отпускает потоки-воркеры; всё, что уже поставлено в очередь,
+     * при этом отменяется (пул создан с exclusive=FALSE — задачам не нужно
+     * досчитывать результат после закрытия окна). */
+    if (cover_pool) {
+        g_thread_pool_free(cover_pool, TRUE, TRUE);
+        cover_pool = NULL;
+    }
+    if (cover_waiters) {
+        g_hash_table_destroy(cover_waiters);
+        cover_waiters = NULL;
+    }
+    if (cover_lru_nodes) {
+        g_hash_table_destroy(cover_lru_nodes);
+        cover_lru_nodes = NULL;
+    }
+    if (cover_lru) {
+        g_queue_free(cover_lru);
+        cover_lru = NULL;
+    }
+    if (cover_cache) {
+        g_hash_table_destroy(cover_cache);
+        cover_cache = NULL;
+    }
+    cover_cache_bytes = 0;
+    cover_cache_count = 0;
+
+    if (dominant_color_cache) {
+        g_hash_table_destroy(dominant_color_cache);
+        dominant_color_cache = NULL;
+    }
+    if (s_inset_css) {
+        gtk_style_context_remove_provider_for_display(gdk_display_get_default(),
+                                                      GTK_STYLE_PROVIDER(s_inset_css));
+        g_clear_object(&s_inset_css);
+    }
+    s_inset_px = -1;
+    if (s_app_css) {
+        gtk_style_context_remove_provider_for_display(gdk_display_get_default(),
+                                                      GTK_STYLE_PROVIDER(s_app_css));
+        g_clear_object(&s_app_css);
+    }
+    if (s_app_css_text) {
+        g_string_free(s_app_css_text, TRUE);
+        s_app_css_text = NULL;
+    }
+    ui_album_index_invalidate();
+}
+
 void ui_album_index_invalidate(void) {
     if (album_index) {
         g_hash_table_destroy(album_index);

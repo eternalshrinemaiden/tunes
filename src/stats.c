@@ -70,3 +70,10 @@ guint stats_get_plays(const char *uri) {
     if (!plays || !uri) return 0;
     return GPOINTER_TO_UINT(g_hash_table_lookup(plays, uri));
 }
+
+void stats_free(void) {
+    if (plays) {
+        g_hash_table_destroy(plays);
+        plays = NULL;
+    }
+}
