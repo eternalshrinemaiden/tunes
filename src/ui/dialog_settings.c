@@ -182,15 +182,16 @@ static void build_separator_section(AdwPreferencesPage *page, const char *owner_
     separator_list_refresh(list);
 }
 
-/* Секция «Воспроизведение»: порог зачёта прослушивания в процентах. */
+/* Секция «Порог прослушивания» (вкладка «Медиатека»): порог зачёта
+ * прослушивания в процентах. */
 static void on_count_percent_changed(GtkSpinButton *spin, gpointer user_data) {
     (void)user_data;
     settings_set_play_count_percent((guint)gtk_spin_button_get_value(spin));
 }
 
-static void build_playback_section(AdwPreferencesPage *page) {
+static void build_listening_section(AdwPreferencesPage *page) {
     AdwPreferencesGroup *group = ADW_PREFERENCES_GROUP(adw_preferences_group_new());
-    adw_preferences_group_set_title(group, _("Воспроизведение"));
+    adw_preferences_group_set_title(group, _("Порог прослушивания"));
     adw_preferences_group_set_description(group,
         _("Сколько процентов трека нужно прослушать, чтобы запуск попал в "
         "статистику «популярного»."));
@@ -214,6 +215,12 @@ static void build_playback_section(AdwPreferencesPage *page) {
     adw_action_row_add_suffix(row, box);
     adw_preferences_group_add(group, GTK_WIDGET(row));
     adw_preferences_page_add(page, group);
+}
+
+/* Вкладка «Воспроизведение»: пока пуста, позже сюда войдут кроссфейд и
+ * плавное переключение песен. */
+static AdwPreferencesPage *build_playback_page(void) {
+    return ADW_PREFERENCES_PAGE(adw_preferences_page_new());
 }
 
 /* ===== внешний вид ===== */
@@ -547,12 +554,17 @@ static void build_folders_section(AdwPreferencesPage *page, GtkWindow *parent,
                            folder_section_free);
 }
 
-static void dialog_settings_build(GtkWindow *parent,
-                                  DialogSettingsChangedCallback on_changed,
-                                  gpointer user_data) {
+/* Вкладка «Медиатека»: папки, разбиение исполнителей и жанров, порог
+ * прослушивания. */
+static AdwPreferencesPage *build_library_page(GtkWindow *parent,
+                                              DialogSettingsChangedCallback on_changed,
+                                              gpointer user_data) {
     TagSplitSettings *s = tag_split_settings();
 
     AdwPreferencesPage *page = ADW_PREFERENCES_PAGE(adw_preferences_page_new());
+
+    /* --------------------- Папки медиатеки ----------------------- */
+    build_folders_section(page, parent, on_changed, user_data);
 
     /* ------------------------ Исполнители ------------------------ */
     AdwPreferencesGroup *ag = ADW_PREFERENCES_GROUP(adw_preferences_group_new());
@@ -584,24 +596,53 @@ static void dialog_settings_build(GtkWindow *parent,
                             on_changed, user_data);
     adw_preferences_page_add(page, gg);
 
-    /* --------------------- Воспроизведение ---------------------- */
-    build_playback_section(page);
+    /* -------------------- Порог прослушивания -------------------- */
+    build_listening_section(page);
 
-    /* ----------------------- Внешний вид ------------------------- */
+    return page;
+}
+
+/* Вкладка «Внешний вид»: размытие частей окна. */
+static AdwPreferencesPage *build_appearance_page(DialogSettingsChangedCallback on_changed,
+                                                 gpointer user_data) {
+    AdwPreferencesPage *page = ADW_PREFERENCES_PAGE(adw_preferences_page_new());
     build_appearance_section(page, on_changed, user_data);
+    return page;
+}
 
-    /* --------------------- Папки медиатеки ----------------------- */
-    build_folders_section(page, parent, on_changed, user_data);
-
-    /* ------------------- Внешний редактор тегов ------------------ */
+/* Вкладка «Интеграция»: внешний редактор тегов. */
+static AdwPreferencesPage *build_integration_page(GtkWindow *parent) {
+    AdwPreferencesPage *page = ADW_PREFERENCES_PAGE(adw_preferences_page_new());
     build_tag_editor_section(page, parent);
+    return page;
+}
+
+static void dialog_settings_build(GtkWindow *parent,
+                                  DialogSettingsChangedCallback on_changed,
+                                  gpointer user_data) {
+    AdwViewStack *stack = ADW_VIEW_STACK(adw_view_stack_new());
+    adw_view_stack_add_titled(stack, GTK_WIDGET(build_library_page(parent, on_changed, user_data)),
+                              "library", _("Медиатека"));
+    adw_view_stack_add_titled(stack, GTK_WIDGET(build_appearance_page(on_changed, user_data)),
+                              "appearance", _("Внешний вид"));
+    adw_view_stack_add_titled(stack, GTK_WIDGET(build_playback_page()),
+                              "playback", _("Воспроизведение"));
+    adw_view_stack_add_titled(stack, GTK_WIDGET(build_integration_page(parent)),
+                              "integration", _("Интеграция"));
+
+    /* Переключатель вкладок в шапке диалога: на узкой ширине (460) вкладки
+     * не помещаются рядом с заголовком, поэтому заголовок отдаём самому
+     * переключателю. */
+    AdwViewSwitcher *switcher = ADW_VIEW_SWITCHER(adw_view_switcher_new());
+    adw_view_switcher_set_stack(switcher, stack);
+    adw_view_switcher_set_policy(switcher, ADW_VIEW_SWITCHER_POLICY_WIDE);
 
     AdwHeaderBar *hb = ADW_HEADER_BAR(adw_header_bar_new());
-    adw_header_bar_set_title_widget(hb, GTK_WIDGET(adw_window_title_new(_("Настройки"), NULL)));
+    adw_header_bar_set_title_widget(hb, GTK_WIDGET(switcher));
 
     AdwToolbarView *tv = ADW_TOOLBAR_VIEW(adw_toolbar_view_new());
     adw_toolbar_view_add_top_bar(tv, GTK_WIDGET(hb));
-    adw_toolbar_view_set_content(tv, GTK_WIDGET(page));
+    adw_toolbar_view_set_content(tv, GTK_WIDGET(stack));
 
     AdwDialog *dialog = adw_dialog_new();
     adw_dialog_set_title(dialog, _("Настройки"));
